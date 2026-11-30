@@ -340,3 +340,11 @@ button, .stage, .sim, .obj { touch-action: manipulation; -webkit-user-select: no
 .trait-pick .pill { font-size: 13px; padding: 6px 11px; }
 .tlabel { display: flex; flex-direction: column; gap: 6px; }
 .tlabel small { font-weight: 400; color: var(--muted); }
+
+/* Title header on the neighborhood screen */
+.hero { position: relative; padding: calc(var(--safe-t) + 22px) 18px 16px; color: #fff; overflow: hidden;
+  background: radial-gradient(circle at 85% 10%, rgba(255,255,255,.25), transparent 40%), linear-gradient(135deg, #3d7bf2 0%, #8e5cf7 55%, #ef6f6c 100%); }
+.hero::after { content: ""; position: absolute; right: -30px; bottom: -40px; width: 160px; height: 160px; border-radius: 50%; border: 14px solid rgba(255,255,255,.14); }
+.hero .logo { font-size: 34px; font-weight: 900; letter-spacing: -.02em; text-shadow: 0 3px 12px rgba(0,0,0,.2); }
+.hero .tag { font-size: 14px; opacity: .92; margin-top: 2px; }
+.hero .hood { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.2); padding: 5px 12px; border-radius: 999px; }
