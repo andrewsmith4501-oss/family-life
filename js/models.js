@@ -338,6 +338,11 @@ const BUILDERS = {
     g.add(mesh(geo.cyl(0.05, 0.04, 0.1), mat("#ffffff"), 0.25, 0.5, 0)); g.add(box(0.3, 0.04, 0.22, "#c0392b", -0.2, 0.47, 0.05)); },
   singlebed: g => { g.add(box(1.0, 0.32, 2.0, WOOD, 0, 0.16, 0)); g.add(box(0.95, 0.16, 1.9, WHITE, 0, 0.4, 0)); g.add(box(1.0, 0.75, 0.1, DARKWOOD, 0, 0.42, -1.0));
     g.add(box(0.97, 0.06, 1.25, "#e67e22", 0, 0.5, 0.33)); g.add(box(0.5, 0.12, 0.3, WHITE, 0, 0.53, -0.7)); },
+  dishes: g => { for (let i = 0; i < 3; i++) { const p = mesh(geo.cyl(0.17 - i * 0.01, 0.12, 0.03, 18), mat("#f4f4f2", { roughness: 0.3 }), (i - 1) * 0.04, 0.02 + i * 0.035, 0); g.add(p); }
+    g.add(mesh(geo.cyl(0.1, 0.1, 0.012, 14), mat("#b5651d"), -0.04, 0.115, 0)); g.add(box(0.02, 0.01, 0.2, STEEL, 0.1, 0.13, 0.02)); },
+  pizza: g => { g.add(box(0.5, 0.06, 0.5, "#d9b382", 0, 0.03, 0)); const pie = mesh(geo.cyl(0.21, 0.21, 0.02, 24), mat("#e8a33a"), 0, 0.07, 0); g.add(pie);
+    for (const [x, z] of [[0.08, 0.05], [-0.07, 0.09], [-0.05, -0.08], [0.1, -0.07], [0, 0]]) g.add(mesh(geo.cyl(0.03, 0.03, 0.012, 10), mat("#b8322a"), x, 0.085, z));
+    const lid = box(0.5, 0.02, 0.5, "#e6c79a", 0, 0.26, -0.25); lid.rotation.x = -1.2; g.add(lid); },
   tree: g => { g.add(mesh(geo.cyl(0.08, 0.1, 0.3), mat(DARKWOOD), 0, 0.15, 0));
     [[0.55, 0.7, 0.55], [0.42, 0.6, 1.0], [0.28, 0.5, 1.4]].forEach(([r, h, y]) => g.add(mesh(new THREE.ConeGeometry(r, h, 12), mat("#2e7d32"), 0, y, 0)));
     g.add(mesh(new THREE.OctahedronGeometry(0.1), mat("#ffd700", { emissive: "#b8860b" }), 0, 1.72, 0));

@@ -279,7 +279,7 @@ button, .stage, .sim, .obj { touch-action: manipulation; -webkit-user-select: no
 .pie-face { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: #fff; display: grid; place-items: center; }
 .pie-face svg { margin-top: 6px; }
 .pie-item { position: absolute; transform: translate(var(--tx, -50%), -50%); background: rgba(255,255,255,.95); color: var(--ink); border-radius: 999px; padding: 8px 14px;
-  font-size: 14px; font-weight: 700; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 14px rgba(20,30,60,.28);
+  font-size: 14px; font-weight: 700; white-space: normal; text-align: center; overflow: hidden; box-shadow: 0 4px 14px rgba(20,30,60,.28);
   display: flex; flex-direction: column; align-items: center; line-height: 1.15; animation: pie-in .22s cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--d, 0ms); }
 .pie-item small { font-size: 10px; font-weight: 600; color: var(--muted); }
 .pie-item:active { background: #3d7bf2; color: #fff; }

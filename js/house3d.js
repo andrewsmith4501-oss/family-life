@@ -34,6 +34,13 @@ const clamp = v => Math.max(0, Math.min(100, v));
 const money = v => "$" + Math.floor(v).toLocaleString();
 const el = html => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 const homeOf = id => HOUSEHOLDS.find(h => h.members.includes(id));
+// The real calendar drives the holidays: snow all December, presents under the tree Dec 24-26. (#xmas in the URL previews it.)
+const TODAY = new Date();
+const DECEMBER = TODAY.getMonth() === 11 || location.hash.includes("xmas");
+const XMAS = (DECEMBER && TODAY.getDate() >= 24 && TODAY.getDate() <= 26) || location.hash.includes("xmas");
+const GIFT_YEAR = TODAY.getFullYear();
+const GIFTS = ["A cozy robe", "New sneakers", "A fancy perfume", "Wireless earbuds", "A spa day voucher", "A designer bag", "A smart watch", "Matching family PJs", "A cookbook", "Concert tickets"];
+const KID_GIFTS = ["A new game", "A remote-control car", "A huge art set", "A scooter", "A plush unicorn", "A building kit", "A new bike", "A karaoke mic"];
 
 export function openHouse3d(app, state, hid, onExit) {
   const h = HOUSEHOLDS.find(x => x.id === hid);
@@ -101,6 +108,22 @@ export function openHouse3d(app, state, hid, onExit) {
 
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ map: grass(), roughness: 1, envMapIntensity: 0.3 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.06; ground.receiveShadow = true; scene.add(ground);
+  // December: snow on the lawn and flakes drifting down
+  let snow = null;
+  if (DECEMBER) {
+    ground.material.color.set("#ffffff"); ground.material.map = snowTex(); ground.material.needsUpdate = true;
+    const N = 700, pos = new Float32Array(N * 3);
+    for (let i = 0; i < N; i++) { pos[i * 3] = Math.random() * 40 - 20; pos[i * 3 + 1] = Math.random() * 14; pos[i * 3 + 2] = Math.random() * 40 - 20; }
+    const geom = new THREE.BufferGeometry(); geom.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    snow = new THREE.Points(geom, new THREE.PointsMaterial({ color: "#ffffff", size: 0.09, transparent: true, opacity: 0.9, depthWrite: false }));
+    scene.add(snow);
+  }
+  function snowTex() {
+    const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+    x.fillStyle = "#eef3f8"; x.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 400; i++) { x.fillStyle = Math.random() < 0.5 ? "#ffffff" : "#dde6f0"; x.fillRect(Math.random() * 128, Math.random() * 128, 2, 2); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 30); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
   // a little path to the front door
   const pathTex = stone().clone(); pathTex.repeat.set(1, 4);
   const path = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 6), new THREE.MeshStandardMaterial({ map: pathTex, roughness: 0.95 })); path.rotation.x = -Math.PI / 2;
@@ -334,7 +357,7 @@ export function openHouse3d(app, state, hid, onExit) {
     e.stopPropagation(); closePie();
     if (b.dataset.r) cam.azTarget = (cam.azTarget ?? cam.az) + Math.PI / 2 * +b.dataset.r;
     if (b.dataset.tool === "build") return setMode(mode === "build" ? "live" : "build");
-    if (b.dataset.tool === "invite") return inviteMenu();
+    if (b.dataset.tool === "invite") { const r = b.getBoundingClientRect(); lastTap = { x: r.left - 60, y: r.top + 20 }; return phoneMenu(); }
     if (b.dataset.tool === "follow") { if (cam.follow) setFollow(false); else if (selected) focusOn(selected); }
     placeCamera();
   });
@@ -428,7 +451,7 @@ export function openHouse3d(app, state, hid, onExit) {
     objGroup.clear();
     for (const o of saved.objects) {
       const g = buildFurniture(o.type);
-      g.position.copy(toW(o.x, o.y));
+      g.position.copy(toW(o.x, o.y)); g.position.y = o.lift || 0;
       g.rotation.y = -(o.rot || 0) * Math.PI / 2;
       g.userData.objId = o.id;
       if (pending?.obj === o) g.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.45; } });
@@ -535,7 +558,7 @@ export function openHouse3d(app, state, hid, onExit) {
         const right = n === 1 || i % 2 === 0, row = n === 1 ? 0 : Math.floor(i / 2);
         const off = row - (rows - 1) / 2, bulge = 14 - Math.abs(off) * 9;
         const y = cy + off * ROW, x = right ? cx + CW / 2 + GAP + bulge : cx - CW / 2 - GAP - bulge;
-        return `<button class="pie-item${it.main ? " main" : ""}${it.more ? " more" : ""}" data-i="${i}" style="left:${x}px;top:${y}px;--tx:${right ? "0%" : "-100%"};--d:${i * 22}ms;--sx:${cx - x}px;--sy:${cy - y}px" ${it.disabled ? "disabled" : ""}>${it.label}${it.note ? `<small>${it.note}</small>` : ""}</button>`;
+        return `<button class="pie-item${it.main ? " main" : ""}${it.more ? " more" : ""}" data-i="${i}" style="left:${x}px;top:${y}px;max-width:${Math.round(right ? r.width - x - 6 : x - 6)}px;--tx:${right ? "0%" : "-100%"};--d:${i * 22}ms;--sx:${cx - x}px;--sy:${cy - y}px" ${it.disabled ? "disabled" : ""}>${it.label}${it.note ? `<small>${it.note}</small>` : ""}</button>`;
       }).join("");
       pie.querySelectorAll(".pie-item").forEach(b => b.onclick = e => {
         e.stopPropagation();
@@ -557,7 +580,7 @@ export function openHouse3d(app, state, hid, onExit) {
     if (!it.actions.length) { say(selected, `Nice ${it.label.toLowerCase()} ✨`); return; }
     const fav = favoriteOf(selected.c, state.custom[selected.id]);
     const wants = new Set(selected.life.wants);
-    const items = it.actions.filter(a => a !== "homework" || canDo(selected.c, a)).map(a => ({
+    const items = it.actions.filter(a => (a !== "homework" || canDo(selected.c, a)) && (a !== "presents" || (XMAS && selected.life.gifted !== GIFT_YEAR))).map(a => ({
       label: ACTIONS[a].label + (a === fav ? " ❤️" : "") + (wants.has(a) ? " ✨" : ""), disabled: !canDo(selected.c, a),
       note: !canDo(selected.c, a) ? (ACTIONS[a].adultsOnly ? "Grown-ups only" : "Kids only") : wants.has(a) ? "They want this" : "",
       run: () => order(selected, { type: "action", obj: o.id, action: a }),
@@ -688,7 +711,7 @@ export function openHouse3d(app, state, hid, onExit) {
     if (pending.kind === "buy") {
       const it = CATALOG[pending.type];
       if (state.funds[hid] >= it.price) { state.funds[hid] -= it.price; saved.objects.push({ id: `${pending.type}-${Date.now().toString(36)}`, type: pending.type, x, y, rot: 0 }); }
-    } else { pending.obj.x = x; pending.obj.y = y; }
+    } else { pending.obj.x = x; pending.obj.y = y; pending.obj.lift = 0; delete pending.obj.on; }
     pending = null; reindex(); drawObjects(); renderPanel(); updateTip(); persist();
   }
   function paintMenu(i) {
@@ -716,7 +739,7 @@ export function openHouse3d(app, state, hid, onExit) {
   // Buy catalog: category tabs and a grid of little 3D pictures of each piece.
   let buyCat = null;
   function catalogMenu() {
-    const cats = [...new Set(Object.values(CATALOG).map(c => c.cat))];
+    const cats = [...new Set(Object.values(CATALOG).map(c => c.cat))].filter(c => c !== "Hidden");
     buyCat ||= cats[0];
     const list = Object.entries(CATALOG).filter(([, v]) => v.cat === buyCat);
     openSheet(`🛒 Buy <small>· you have ${money(state.funds[hid])}</small>`, [{
@@ -789,6 +812,7 @@ export function openHouse3d(app, state, hid, onExit) {
     const gmin = dt * GAME_MIN_PER_SEC * speed;
     saved.time += gmin;
     const hour = Math.floor(saved.time % 1440 / 60), day = today();
+    houseTick(gmin, day, hour);
     for (const s of sims) {
       tickMoodlets(s.life, gmin);
       if (s.life.shift) { shiftTick(s, gmin); continue; }
@@ -807,7 +831,7 @@ export function openHouse3d(app, state, hid, onExit) {
           const others = sims.filter(o => o !== s && !o.life.shift && o.task?.action !== "sleep");
           const night = hour >= 22 || hour < 6, fav = favoriteOf(s.c, state.custom[s.id]);
           if (night && s.needs.energy < 85 && s.visitor) { say(s, "It's late, I'm heading home! 👋"); command(s, { type: "walk", x: DOOR.x, y: DOOR.y + 40, leaving: true, auto: true }); continue; }
-          const pk = night && s.needs.energy < 85 ? { kind: "action", obj: bedFor(s), action: "sleep" } : wantPick(s, hour, day) || ownBed(s, chooseAutonomous(s.c, s, others, saved.objects, fav));
+          const pk = night && s.needs.energy < 85 ? { kind: "action", obj: bedFor(s), action: "sleep" } : wantPick(s, hour, day) || cleanPick(s) || ownBed(s, chooseAutonomous(s.c, s, others, saved.objects, fav));
           if (pk?.kind === "action" && pk.obj) command(s, { type: "action", obj: pk.obj, action: pk.action, auto: true });
           if (pk?.kind === "social") command(s, { type: "social", target: pk.target.id, social: autoSocial(s, pk.target), auto: true });
         }
@@ -915,7 +939,94 @@ export function openHouse3d(app, state, hid, onExit) {
       addMoodlet(s.life, label, aft.emotion, power, aft.mins);
     }
     if (t.action === "homework") { (s.life.school ||= { perf: 55 }).homework = true; say(s, "Homework done! ✏️"); }
+    afterChore(s, t);
     track(s, "action", t.action);
+  }
+
+  // ---------- Household life: dishes, pizza, bills, parties and the holidays ----------
+  const SURFACE = { table: 0.79, counter: 0.91, coffeetable: 0.46 };
+  const newId = type => `${type}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+  // Put something on the nearest free table or counter in the room, or on the floor if there isn't one.
+  function spawnObj(type, near, extra = {}) {
+    const room = roomAt(near.x, near.y);
+    const tops = saved.objects.filter(o => SURFACE[o.type] && roomAt(o.x, o.y) === room && !saved.objects.some(x => x.on === o.id))
+      .sort((a, b) => Math.hypot(a.x - near.x, a.y - near.y) - Math.hypot(b.x - near.x, b.y - near.y));
+    const on = tops[0];
+    const o = { id: newId(type), type, x: on ? on.x + Math.random() * 8 - 4 : near.x + 12, y: on ? on.y + Math.random() * 6 - 3 : near.y + 6, rot: 0, lift: on ? SURFACE[on.type] : 0, on: on?.id, ...extra };
+    saved.objects.push(o); reindex(); drawObjects(); return o;
+  }
+  function removeObj(o) {
+    saved.objects = saved.objects.filter(x => x !== o);
+    for (const x of sims) if (x.task?.obj === o.id) x.task = null;
+    reindex(); drawObjects();
+  }
+  const dishCount = () => saved.objects.filter(o => o.type === "dishes").length;
+  function afterChore(s, t) {
+    const o = objIndex[t.obj];
+    if (["cook", "grill", "snack"].includes(t.action) && dishCount() < 6) spawnObj("dishes", { x: s.x, y: s.y });
+    if (t.action === "clean" && o) removeObj(o);
+    if (t.action === "pizza" && o && --o.slices <= 0) { removeObj(o); if (dishCount() < 6) spawnObj("dishes", o); }
+    if (t.action === "presents") {
+      s.life.gifted = GIFT_YEAR; s.life.points = (s.life.points || 0) + 100;
+      const gift = pickR(goesToSchool(s.c) ? KID_GIFTS : GIFTS);
+      say(s, `🎁 ${gift}!`, 5); toast(`🎁 ${s.c.name} unwrapped ${gift.toLowerCase()}. +100 points`);
+    }
+  }
+  // Somebody notices a mess and takes care of it (not every time).
+  function cleanPick(s) {
+    const mess = saved.objects.filter(o => o.type === "dishes" && !sims.some(x => x.task?.obj === o.id));
+    if (!mess.length || Math.random() > 0.12 * mess.length) return null;
+    return { kind: "action", obj: pickR(mess).id, action: "clean" };
+  }
+  function houseTick(gmin, day, hour) {
+    // dirty dishes start to bother people
+    if (dishCount() >= 3) for (const s of sims) if (!s.life.shift && Math.random() < gmin / 60 && !s.life.moodlets.some(m => m.label === "Messy house")) addMoodlet(s.life, "Messy house", "uncomfortable", 1, 120);
+    if (DECEMBER) for (const s of sims) if (!s.life.moodlets.some(m => m.label === "Holiday season")) addMoodlet(s.life, XMAS ? "It's Christmas!" : "Holiday season", "happy", XMAS ? 2 : 1, 600);
+    // pizza delivery
+    if (saved.pizzaAt && saved.time >= saved.pizzaAt) {
+      delete saved.pizzaAt;
+      spawnObj("pizza", { x: DOOR.x, y: DOOR.y - 50 }, { slices: 6 });
+      toast("🍕 Pizza's here! Tap it to grab a slice."); if (selected) say(selected, "Pizza's here! 🍕");
+    }
+    // bills come every Monday morning and pay themselves after three days if nobody gets to them
+    const week = Math.floor(day / 7);
+    if (day > 0 && day % 7 === 0 && hour >= 9 && saved.billWeek !== week) {
+      saved.billWeek = week;
+      const worth = saved.objects.reduce((a, o) => a + (CATALOG[o.type]?.price || 0), 0);
+      saved.bill = { amount: Math.max(40, Math.round(worth * 0.012 / 5) * 5), due: day + 3 };
+      toast(`📬 The bills came: ${money(saved.bill.amount)}. Pay them from the 📱 phone.`);
+    }
+    if (saved.bill && day >= saved.bill.due) { payBills(true); }
+  }
+  function payBills(auto) {
+    if (!saved.bill) return;
+    const amt = Math.min(saved.bill.amount, Math.max(0, state.funds[hid]));
+    state.funds[hid] -= amt; delete saved.bill;
+    toast(auto ? `💸 Bills paid automatically (${money(amt)}).` : `✅ Bills paid (${money(amt)}). Nice and responsible!`);
+    if (!auto && selected) addMoodlet(selected.life, "Bills are paid", "confident", 1, 240);
+    updatePanel(); persist();
+  }
+  function phoneMenu() {
+    if (!selected) return inviteMenu();
+    const items = [
+      { label: "👋 Invite someone", run: inviteMenu },
+      { label: "🎉 Throw a party", note: "Invites 4 close friends", run: throwParty },
+      { label: "🍕 Order pizza", note: saved.pizzaAt ? "On its way…" : "$40", disabled: !!saved.pizzaAt || state.funds[hid] < 40, run: () => {
+        state.funds[hid] -= 40; saved.pizzaAt = saved.time + 45; say(selected, "Yes, a large pepperoni please! 📞"); toast("🍕 Pizza ordered. It'll be here in about 45 minutes."); updatePanel(); persist(); } },
+    ];
+    if (saved.bill) items.push({ label: `💸 Pay bills`, note: `${money(saved.bill.amount)} · due ${WEEKDAYS[saved.bill.due % 7]}`, run: () => payBills(false), main: true });
+    pieMenu("📱 Phone", items);
+  }
+  function throwParty() {
+    const here = new Set(presentIds());
+    const guests = CHARACTERS.filter(c => !here.has(c.id)).sort((a, b) => (state.rel[`${selected.id}|${b.id}`] ?? 0) - (state.rel[`${selected.id}|${a.id}`] ?? 0)).slice(0, 4);
+    for (const g of guests) invite(g.id);
+    for (const s of sims) addMoodlet(s.life, "Party time!", "playful", 2, 240);
+    const stereo = saved.objects.find(o => o.type === "stereo");
+    if (stereo) for (const s of sims.filter(x => x.visitor).slice(0, 2)) s.queue.push({ type: "action", obj: stereo.id, action: "dance", auto: true });
+    say(selected, "Y'all, it's a PARTY! 🎉", 4); toast(`🎉 Party at ${h.name}! ${guests.map(g => g.name).join(", ")} ${guests.length === 1 ? "is" : "are"} coming over.`);
+    track(selected, "party");
+    persist();
   }
 
   // ---------- Work and school ----------
@@ -934,6 +1045,7 @@ export function openHouse3d(app, state, hid, onExit) {
     const sh = shiftFor(s.c, s.life); s.task = null;
     if (!sh) return;
     s.life.shift = { kind: sh.kind, left: Math.max(30, sh.end * 60 - saved.time % 1440), back: sh.end };
+    s.needs.hunger = Math.max(s.needs.hunger, 60);   // grabbed breakfast on the way out; lunch happens there
     s.queue = [];
     if (selected === s) { const nx = sims.find(o => !o.life.shift && !o.visitor) || sims.find(o => !o.life.shift); if (nx) selected = nx; }
     renderPanel();
@@ -952,6 +1064,7 @@ export function openHouse3d(app, state, hid, onExit) {
     command(s, { type: "walk", x: DOOR.x + (Math.random() * 60 - 30), y: DOOR.y - 50 });
     if (!r) return;
     track(s, "shift", r.kind);
+    s.needs.hunger = Math.max(s.needs.hunger, 45);
     if (r.kind === "work") {
       state.funds[homeOf(s.id).id] += r.pay;
       if (r.promoted) { addMoodlet(s.life, "Got promoted!", "confident", 2, 480); say(s, "I GOT PROMOTED!! 🎉"); toast(`🎉 ${s.c.name} got promoted to ${r.title}!`); }
@@ -979,6 +1092,7 @@ export function openHouse3d(app, state, hid, onExit) {
       const w = toW(selected.x, selected.y), dx = w.x - cam.target.x, dz = w.z - cam.target.z;
       if (dx * dx + dz * dz > 0.0004) { const k = 1 - Math.exp(-rdt * 5); cam.target.x += dx * k; cam.target.z += dz * k; placeCamera(); }
     }
+    if (snow) { const p = snow.geometry.attributes.position; for (let i = 0; i < p.count; i++) { let y = p.getY(i) - rdt * 1.2; if (y < 0) y += 14; p.setY(i, y); p.setX(i, p.getX(i) + Math.sin(clockT + i) * rdt * 0.2); } p.needsUpdate = true; }
     clock.textContent = fmtTime(saved.time);
     // daylight follows the clock
     const hr = (saved.time % 1440) / 60, day = Math.max(0, Math.min(1, Math.sin((hr - 6) / 12 * Math.PI) * 1.6));
@@ -1209,7 +1323,7 @@ export function openHouse3d(app, state, hid, onExit) {
   setFollow(true);
   if (selected) { const w = toW(selected.x, selected.y); cam.target.set(w.x, 0, w.z); }
   resize();
-  if (location.hash === "#debug") window.__house = { get sims() { return sims; }, get simById() { return simById; }, get selected() { return selected; }, roomAt, doors, cam, camera, placeCamera, objIndex: () => objIndex, objGroup, toW, saved, state, order, command, setSpeed, step, renderPanel, setTab: t => { tab = t; renderPanel(); } };
+  if (location.hash.includes("debug")) window.__house = { get sims() { return sims; }, get simById() { return simById; }, get selected() { return selected; }, roomAt, doors, cam, camera, placeCamera, objIndex: () => objIndex, objGroup, toW, saved, state, order, command, setSpeed, step, renderPanel, setTab: t => { tab = t; renderPanel(); } };
   renderer.setAnimationLoop(() => {
     if (!running) return;
     const now = performance.now(), dt = Math.min(0.1, (now - lastFrame) / 1000);
