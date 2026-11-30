@@ -1,11 +1,17 @@
 import { CHARACTERS, HOUSEHOLDS, TRAITS, byId, relLabel } from "./characters.js";
-import { avatarSvg, OPTIONS, LABELS } from "./avatar.js";
+import { avatarSvg, OPTIONS, LABELS, COLOR_KEYS } from "./avatar.js";
+import { openCreator } from "./cap.js";
 import { load, save, reset } from "./state.js";
 import { openHouse } from "./house.js";
 import { openHouse3d } from "./house3d.js";
 import { ACTIONS, canDo, favoriteOf } from "./sim.js";
+import { aspirationsFor, defaultAspiration } from "./life.js";
 
 let state = load();
+// Traits picked on someone's profile replace their starting ones everywhere in the game.
+const BASE_TRAITS = Object.fromEntries(CHARACTERS.map(c => [c.id, [...c.traits]]));
+function applyTraits() { for (const c of CHARACTERS) c.traits = state.custom[c.id]?.traits?.length ? [...state.custom[c.id].traits] : [...BASE_TRAITS[c.id]]; }
+applyTraits();
 const app = document.getElementById("app");
 const AGE = { child: "Kid", teen: "Preteen", adult: "Adult", elder: "Elder" };
 const ageText = c => c.years ? `${AGE[c.age]}, ${c.years}` : AGE[c.age];
@@ -108,6 +114,12 @@ function showPerson(id, fromHid) {
     </section>
     <h2>Personal touches</h2>
     <section class="touches">
+      <label>Life goal <small>Earn milestones and points by working toward it.</small>
+        <select class="asp">${aspirationsFor(c).map(([k, a]) => `<option value="${k}" ${(state.custom[id]?.asp || defaultAspiration(c)) === k ? "selected" : ""}>${a.icon} ${a.label}</option>`).join("")}</select>
+      </label>
+      <div class="tlabel"><b>Traits</b> <small>Pick up to 3. They change how ${c.name} acts and which moves they have.</small>
+        <div class="trait-pick">${Object.entries(TRAITS).map(([k, t]) => `<button class="pill${c.traits.includes(k) ? " on" : ""}" data-t="${k}" title="${t.desc}">${t.label}</button>`).join("")}</div>
+      </div>
       <label>Favorite thing to do
         <select class="fav">${Object.entries(ACTIONS).filter(([a]) => canDo(c, a) && !["toilet", "sleep", "nap", "work"].includes(a))
           .map(([a, v]) => `<option value="${a}" ${favoriteOf(c, state.custom[id]) === a ? "selected" : ""}>${v.label}</option>`).join("")}</select>
@@ -130,11 +142,26 @@ function showPerson(id, fromHid) {
   const note = main.querySelector(".saved-note");
   const saved = () => { save(state); note.textContent = "Saved ✓"; clearTimeout(note._t); note._t = setTimeout(() => note.textContent = "", 1500); };
   main.querySelector(".fav").onchange = e => { custom().fav = e.target.value; saved(); };
+  main.querySelector(".asp").onchange = e => { custom().asp = e.target.value; saved(); };
+  main.querySelectorAll(".trait-pick button").forEach(b => b.onclick = () => {
+    let ts = [...c.traits];
+    if (ts.includes(b.dataset.t)) { if (ts.length === 1) return; ts = ts.filter(t => t !== b.dataset.t); }
+    else { if (ts.length >= 3) { note.textContent = "Unpick a trait first (3 max)"; return; } ts.push(b.dataset.t); }
+    custom().traits = ts; applyTraits(); saved();
+    main.querySelectorAll(".trait-pick button").forEach(x => x.classList.toggle("on", c.traits.includes(x.dataset.t)));
+    main.querySelector(".chips").innerHTML = c.traits.map(t => `<span class="chip" title="${TRAITS[t].desc}">${TRAITS[t].label}</span>`).join("");
+  });
   main.querySelector(".phrases").onchange = e => { custom().phrases = e.target.value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 30); saved(); };
   app.append(main);
 }
 
 function showEditor(id, fromHid) {
+  // 3D Create-a-Person when the phone can draw 3D; the flat editor otherwise
+  if (hasWebGL()) return openCreator(app, byId[id], state.looks[id], look => { if (look) { state.looks[id] = look; save(state); } showPerson(id, fromHid); });
+  showFlatEditor(id, fromHid);
+}
+
+function showFlatEditor(id, fromHid) {
   const c = byId[id];
   const look = { ...state.looks[id] };
   app.innerHTML = "";
@@ -146,11 +173,11 @@ function showEditor(id, fromHid) {
   const preview = main.querySelector(".preview");
   const draw = () => { preview.innerHTML = avatarSvg(look, { age: c.age, years: c.years, size: 150 }); };
   draw();
-  for (const key of Object.keys(OPTIONS)) {
+  for (const key of ["skin", "hairColor", "hair", "shirt", "facial", "glasses", "earrings"]) {
     const row = el(`<div class="opt"><label>${LABELS[key]}</label><div class="choices"></div></div>`);
     const choices = row.querySelector(".choices");
     OPTIONS[key].forEach((val, i) => {
-      const isColor = key === "skin" || key === "hairColor" || key === "shirt";
+      const isColor = COLOR_KEYS.has(key);
       const v = isColor ? i : val;
       const b = el(isColor
         ? `<button class="swatch" style="background:${val}" aria-label="${LABELS[key]} ${i + 1}"></button>`

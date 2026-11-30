@@ -254,3 +254,106 @@ export function lifeOf(state, id) {
   l.skills ||= {}; l.moodlets ||= []; l.wants ||= []; l.points ??= 0;
   return l;
 }
+
+// ---------- Aspirations (life goals) ----------
+// Each has four milestones. A goal is one of:
+//   on: "kind:detail|detail" + n  -> do it n times (social moves only count when they land)
+//   skill: [skill, level] / friends: n (good friends) / job: level (0 = have a job) / grade: "A" / feel: emotion (very ...)
+const G = (t, x) => ({ t, ...x });
+export const ASPIRATIONS = {
+  household: { label: "Heart of the Home", icon: "🏠", kids: false, steps: [
+    [G("Cook 2 meals", { on: "action:cook|grill", n: 2 }), G("Give 3 hugs", { on: "social:hug", n: 3 })],
+    [G("Have someone over", { on: "invite", n: 1 }), G("Reach Cooking 3", { skill: ["cooking", 3] })],
+    [G("Have 3 good friends", { friends: 3 }), G("Have 3 heart-to-hearts", { on: "social:deep", n: 3 })],
+    [G("Have 6 good friends", { friends: 6 }), G("Reach Cooking 6", { skill: ["cooking", 6] })]] },
+  party: { label: "Life of the Party", icon: "🎉", kids: false, steps: [
+    [G("Dance 2 times", { on: "action:dance", n: 2 }), G("Land 3 jokes", { on: "social:joke|roast", n: 3 })],
+    [G("Have people over twice", { on: "invite", n: 2 }), G("Reach Comedy 3", { skill: ["comedy", 3] })],
+    [G("Feel very playful", { feel: "playful" }), G("Have 5 good friends", { friends: 5 })],
+    [G("Reach Comedy 6", { skill: ["comedy", 6] }), G("Have 8 good friends", { friends: 8 })]] },
+  chef: { label: "Kitchen Legend", icon: "🍳", kids: false, steps: [
+    [G("Cook 3 meals", { on: "action:cook", n: 3 }), G("Reach Cooking 2", { skill: ["cooking", 2] })],
+    [G("Grill 2 times", { on: "action:grill", n: 2 }), G("Reach Cooking 4", { skill: ["cooking", 4] })],
+    [G("Reach Cooking 7", { skill: ["cooking", 7] }), G("Have a job", { job: 0 })],
+    [G("Reach Cooking 10", { skill: ["cooking", 10] }), G("Feel very happy", { feel: "happy" })]] },
+  career: { label: "Boss Moves", icon: "💼", kids: false, steps: [
+    [G("Get a job", { job: 0 }), G("Work 2 shifts", { on: "shift:work", n: 2 })],
+    [G("Get promoted", { job: 1 }), G("Reach Charisma 3", { skill: ["charisma", 3] })],
+    [G("Reach job level 4", { job: 3 }), G("Feel very confident", { feel: "confident" })],
+    [G("Reach the top of a career", { job: 4 }), G("Reach Charisma 6", { skill: ["charisma", 6] })]] },
+  fit: { label: "Fit & Fabulous", icon: "💪", kids: false, steps: [
+    [G("Work out 3 times", { on: "action:workout", n: 3 }), G("Get ready 2 times", { on: "action:glam|outfit", n: 2 })],
+    [G("Reach Fitness 3", { skill: ["fitness", 3] }), G("Feel very energized", { feel: "energized" })],
+    [G("Reach Fitness 6", { skill: ["fitness", 6] }), G("Dance 3 times", { on: "action:dance", n: 3 })],
+    [G("Reach Fitness 10", { skill: ["fitness", 10] }), G("Feel very confident", { feel: "confident" })]] },
+  creative: { label: "Creative Soul", icon: "🎸", kids: false, steps: [
+    [G("Play music 3 times", { on: "action:music", n: 3 }), G("Read 2 books", { on: "action:read", n: 2 })],
+    [G("Reach Creativity 3", { skill: ["creativity", 3] }), G("Feel very inspired", { feel: "inspired" })],
+    [G("Reach Creativity 6", { skill: ["creativity", 6] }), G("Reach Logic 3", { skill: ["logic", 3] })],
+    [G("Reach Creativity 10", { skill: ["creativity", 10] }), G("Have 4 good friends", { friends: 4 })]] },
+  main: { label: "Main Character", icon: "😎", kids: false, steps: [
+    [G("Speak your mind 3 times", { on: "social:blunt|deep|compliment", n: 3 }), G("Get ready 2 times", { on: "action:glam|outfit", n: 2 })],
+    [G("Land 3 roasts or jokes", { on: "social:roast|joke", n: 3 }), G("Feel very confident", { feel: "confident" })],
+    [G("Reach Charisma 5", { skill: ["charisma", 5] }), G("Have 5 good friends", { friends: 5 })],
+    [G("Reach Charisma 8", { skill: ["charisma", 8] }), G("Reach Comedy 5", { skill: ["comedy", 5] })]] },
+  student: { label: "Straight-A Student", icon: "📚", kids: true, steps: [
+    [G("Do homework 3 times", { on: "action:homework", n: 3 }), G("Read 2 books", { on: "action:read", n: 2 })],
+    [G("Get a B in school", { grade: "B" }), G("Reach Logic 2", { skill: ["logic", 2] })],
+    [G("Reach Logic 4", { skill: ["logic", 4] }), G("Go to school 5 days", { on: "shift:school", n: 5 })],
+    [G("Get an A in school", { grade: "A" }), G("Reach Logic 6", { skill: ["logic", 6] })]] },
+  butterfly: { label: "Social Butterfly", icon: "🦋", kids: true, steps: [
+    [G("Chat 5 times", { on: "social:chat|compliment|joke", n: 5 }), G("Give 2 hugs", { on: "social:hug", n: 2 })],
+    [G("Have 2 good friends", { friends: 2 }), G("Land 3 jokes", { on: "social:joke|tickle", n: 3 })],
+    [G("Reach Charisma 3", { skill: ["charisma", 3] }), G("Feel very happy", { feel: "happy" })],
+    [G("Have 5 good friends", { friends: 5 }), G("Reach Comedy 4", { skill: ["comedy", 4] })]] },
+  artist: { label: "Creative Kid", icon: "🎨", kids: true, steps: [
+    [G("Play with toys 3 times", { on: "action:play", n: 3 }), G("Dance 2 times", { on: "action:dance", n: 2 })],
+    [G("Reach Creativity 2", { skill: ["creativity", 2] }), G("Play video games 2 times", { on: "action:games", n: 2 })],
+    [G("Play music 3 times", { on: "action:music", n: 3 }), G("Feel very playful", { feel: "playful" })],
+    [G("Reach Creativity 5", { skill: ["creativity", 5] }), G("Reach Gaming 4", { skill: ["gaming", 4] })]] },
+};
+const ASP_BY_TRAIT = { foodie: "chef", energetic: "fit", funny: "party", social: "party", playful: "party", loving: "household", wise: "household", loyal: "household", chill: "creative", homebody: "creative" };
+const KID_BY_TRAIT = { social: "butterfly", funny: "butterfly", playful: "artist", energetic: "artist" };
+export const aspirationsFor = c => Object.entries(ASPIRATIONS).filter(([, a]) => a.kids === goesToSchool(c));
+export function defaultAspiration(c) {
+  if (c.player) return "main";
+  const map = goesToSchool(c) ? KID_BY_TRAIT : ASP_BY_TRAIT;
+  for (const t of c.traits) if (map[t]) return map[t];
+  return goesToSchool(c) ? "student" : "household";
+}
+export const MILESTONE_POINTS = 250, DREAM_POINTS = 1000;
+function aspState(life, c, chosen) {
+  const id = chosen && ASPIRATIONS[chosen] ? chosen : defaultAspiration(c);
+  if (!life.asp || life.asp.id !== id) life.asp = { id, step: 0, c: {} };
+  return life.asp;
+}
+export function goalDone(goal, a, ctx) {
+  if (goal.on) return (a.c[goal.t] || 0) >= goal.n;
+  if (goal.skill) return ctx.skill(goal.skill[0]) >= goal.skill[1];
+  if (goal.friends) return ctx.friends >= goal.friends;
+  if (goal.job !== undefined) return ctx.job !== null && ctx.job >= goal.job;
+  if (goal.grade) return ctx.grade && GRADES.indexOf(ctx.grade) >= GRADES.indexOf(goal.grade);
+  if (goal.feel) return !!a.c[goal.t];
+  return false;
+}
+export function goalText(goal, a) { return goal.on && goal.n > 1 ? `${goal.t} (${Math.min(goal.n, a.c[goal.t] || 0)}/${goal.n})` : goal.t; }
+// Count an event, then report a milestone or the whole dream when it's done.
+// ctx: { skill(k), friends, job, grade }. Returns { milestone, done, asp } or null.
+export function aspirationEvent(c, life, chosen, kind, detail, extra = {}, ctx) {
+  const a = aspState(life, c, chosen), asp = ASPIRATIONS[a.id];
+  if (a.step >= asp.steps.length) return null;
+  for (const goal of asp.steps[a.step]) {
+    if (goal.on) {
+      const [k, ds] = goal.on.split(":");
+      if (k === kind && (!ds || ds.split("|").includes(detail)) && (kind !== "social" || extra.ok)) a.c[goal.t] = (a.c[goal.t] || 0) + 1;
+    }
+    if (goal.feel && kind === "emotion" && detail === goal.feel) a.c[goal.t] = 1;
+  }
+  if (!asp.steps[a.step].every(g => goalDone(g, a, ctx))) return null;
+  a.step++; a.c = {};
+  const done = a.step >= asp.steps.length;
+  life.points = (life.points || 0) + (done ? DREAM_POINTS : MILESTONE_POINTS);
+  addMoodlet(life, done ? "Dream come true!" : "Milestone reached", done ? "happy" : "confident", done ? 3 : 2, done ? 1440 : 360);
+  return { milestone: a.step, done, asp };
+}
+export const aspirationOf = (c, life, chosen) => { const a = aspState(life, c, chosen); return { a, asp: ASPIRATIONS[a.id] }; };
