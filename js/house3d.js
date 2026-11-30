@@ -2,19 +2,21 @@
 import * as THREE from "../vendor/three.module.min.js";
 import { HOUSEHOLDS, CHARACTERS, byId, relLabel } from "./characters.js";
 import { avatarSvg } from "./avatar.js";
-import { NEEDS, ROOMS, CATALOG, ROOM_COLORS, makeObjects, info, ACTIONS, SOCIALS, canDo, availableSocials,
+import { NEEDS, CATALOG, ROOM_COLORS, info, ACTIONS, SOCIALS, canDo, availableSocials,
   resolveSocial, chooseAutonomous, moodOf, favoriteOf } from "./sim.js";
-import { buildPerson, animatePerson, setMood, buildFurniture, useSpot, mat } from "./models.js";
+import { buildPerson, animatePerson, setMood, buildFurniture, useSpot, mat, thumbOf } from "./models.js";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "../vendor/RoundedBoxGeometry.js";
 import { FLOOR_STYLE, floorTexture, wallpaper, siding, grass, stone } from "./textures.js";
 import { save } from "./state.js";
+import { planOf, layoutObjects } from "./plans.js";
 import { EMOTIONS, AFTER, addMoodlet, socialFeelings, tickMoodlets, emotionOf, emotionText, socialBonus, isGood,
   SKILLS, skillFor, practice, skillLevel, xpNeeded, WEEKDAYS, CAREERS, PAY, shiftFor, endShift, gradeOf, goesToSchool,
   fillWants, wantInfo, checkWants, REWARDS, friendLabel, romanceLabel, isCouple, partnerOf, lifeOf } from "./life.js";
 
-const W = 360, H = 560, U = 20;               // logical plan size; 20 logical px = 1 world unit
-const DOOR = { x: 270, y: 548 };   // front door sits in the den's outside wall
+// The open house's floor plan (see plans.js). Only one house is open at a time.
+let W = 360, H = 560, DOOR = { x: 270, y: 548 }, ROOMS = [];
+const U = 20;                      // 20 logical px = 1 world unit
 const GAME_MIN_PER_SEC = 2, WALK_SPEED = 80, SELL_BACK = 0.8;
 const toW = (x, y) => new THREE.Vector3(x / U - W / U / 2, 0, y / U - H / U / 2);
 const fromW = (v) => ({ x: (v.x + W / U / 2) * U, y: (v.z + H / U / 2) * U });
@@ -37,7 +39,9 @@ export function openHouse3d(app, state, hid, onExit) {
   const h = HOUSEHOLDS.find(x => x.id === hid);
   const saved = state.houses[hid] ||= {};
   saved.time ??= 8 * 60;
-  saved.objects ||= makeObjects();
+  const plan = planOf(saved, hid);
+  W = plan.w; H = plan.h; DOOR = { x: plan.door, y: H - 12 }; ROOMS = plan.rooms;
+  saved.objects ||= layoutObjects(plan);
   saved.rooms ||= ROOMS.map(r => r.floor);
   saved.pos ||= {};
   let objIndex = {};
@@ -103,17 +107,19 @@ export function openHouse3d(app, state, hid, onExit) {
   path.position.copy(toW(DOOR.x, DOOR.y + 60)); path.position.y = -0.05; path.receiveShadow = true; scene.add(path);
 
   // textured floors: wood planks, tile or carpet, tinted with the room's paint color
+  saved.floors ||= {};   // room index -> chosen floor style
+  const styleOf = i => saved.floors[i] || ROOMS[i].style || FLOOR_STYLE[ROOMS[i].name] || "wood";
+  const roughOf = st => st === "tile" ? 0.35 : st === "carpet" ? 1 : 0.6;
   function floorMap(i) {
-    const r = ROOMS[i], style = FLOOR_STYLE[r.name] || "wood";
+    const r = ROOMS[i], style = styleOf(i);
     const t = floorTexture(style, saved.rooms[i]).clone();
     const size = style === "tile" ? 1.6 : style === "carpet" ? 3 : 4;
     t.repeat.set(r.w / U / size, r.h / U / size); t.needsUpdate = true;
     return t;
   }
   const floors = ROOMS.map((r, i) => {
-    const style = FLOOR_STYLE[r.name] || "wood";
     const m = new THREE.Mesh(new THREE.BoxGeometry(r.w / U, 0.1, r.h / U),
-      new THREE.MeshStandardMaterial({ map: floorMap(i), envMapIntensity: 0.3, roughness: style === "tile" ? 0.35 : style === "carpet" ? 1 : 0.6 }));
+      new THREE.MeshStandardMaterial({ map: floorMap(i), envMapIntensity: 0.3, roughness: roughOf(styleOf(i)) }));
     m.position.copy(toW(r.x + r.w / 2, r.y + r.h / 2)); m.position.y = -0.05; m.receiveShadow = true; m.userData.room = i;
     scene.add(m); return m;
   });
@@ -166,15 +172,17 @@ export function openHouse3d(app, state, hid, onExit) {
       scene.add(g); walls.push(g);
     }
   }
+  // plans name which rooms connect; the rest share a solid wall
+  const doorOK = (i, j) => !plan.doors || plan.doors.some(([a, b]) => (ROOMS[i].name === a && ROOMS[j].name === b) || (ROOMS[i].name === b && ROOMS[j].name === a));
   ROOMS.forEach((A, i) => ROOMS.forEach((B, j) => {
     if (j <= i) return;
     for (const [y, ok] of [[A.y + A.h, A.y + A.h === B.y], [A.y, A.y === B.y + B.h]]) if (ok) {
       const lo = Math.max(A.x, B.x), hi = Math.min(A.x + A.w, B.x + B.w);
-      if (hi - lo > 0) { const gap = hi - lo >= 40 ? (lo + hi) / 2 : null; addWallSeg(lo, y, hi, y, false, gap); if (gap != null) doors.push({ a: i, b: j, x: gap, y, horiz: true }); }
+      if (hi - lo > 0) { const gap = hi - lo >= 40 && doorOK(i, j) ? (lo + hi) / 2 : null; addWallSeg(lo, y, hi, y, false, gap); if (gap != null) doors.push({ a: i, b: j, x: gap, y, horiz: true }); }
     }
     for (const [x, ok] of [[A.x + A.w, A.x + A.w === B.x], [A.x, A.x === B.x + B.w]]) if (ok) {
       const lo = Math.max(A.y, B.y), hi = Math.min(A.y + A.h, B.y + B.h);
-      if (hi - lo > 0) { const gap = hi - lo >= 40 ? (lo + hi) / 2 : null; addWallSeg(x, lo, x, hi, false, gap); if (gap != null) doors.push({ a: i, b: j, x, y: gap, horiz: false }); }
+      if (hi - lo > 0) { const gap = hi - lo >= 40 && doorOK(i, j) ? (lo + hi) / 2 : null; addWallSeg(x, lo, x, hi, false, gap); if (gap != null) doors.push({ a: i, b: j, x, y: gap, horiz: false }); }
     }
   }));
   const roomAt = (x, y) => ROOMS.findIndex(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
@@ -408,7 +416,8 @@ export function openHouse3d(app, state, hid, onExit) {
     }
     const hitSim = pick(cx, cy, simGroup.children.filter(m => m.visible))[0];
     if (hitSim) { const s = simById[ownerOf(hitSim.object).userData.simId]; if (s) return simTapped(s); }
-    const hitObj = pick(cx, cy, objGroup.children)[0];
+    // rugs, counters and other decor don't open a menu: tapping them just walks there
+    const hitObj = pick(cx, cy, objGroup.children).find(x => info(objIndex[ownerOf(x.object).userData.objId]).actions.length);
     if (hitObj) return objectMenu(objIndex[ownerOf(hitObj.object).userData.objId]);
     if (selected && inside && !selected.life.shift) command(selected, { type: "walk", x: lp.x, y: lp.y });
   }
@@ -425,7 +434,7 @@ export function openHouse3d(app, state, hid, onExit) {
       if (pending?.obj === o) g.traverse(m => { if (m.isMesh) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.45; } });
       objGroup.add(g);
     }
-    floors.forEach((f, i) => { if (f.userData.color !== saved.rooms[i]) { f.userData.color = saved.rooms[i]; f.material.map = floorMap(i); f.material.needsUpdate = true; } });
+    floors.forEach((f, i) => { const key = saved.rooms[i] + styleOf(i); if (f.userData.key !== key) { f.userData.key = key; f.material.map = floorMap(i); f.material.roughness = roughOf(styleOf(i)); f.material.needsUpdate = true; } });
   }
   const twinkle = () => objGroup.traverse(m => { if (m.userData.twinkle !== undefined) m.visible = Math.sin(clockT * 3 + m.userData.twinkle) > -0.3; });
 
@@ -451,9 +460,9 @@ export function openHouse3d(app, state, hid, onExit) {
     return [...members, ...visitors];
   }
   // first visit: spread people around the house instead of piling them on the doormat
-  const SPAWN_ROOMS = [1, 0, 3, 4, 5, 1, 0, 5];
   function spawn(i) {
-    const r = ROOMS[SPAWN_ROOMS[i % SPAWN_ROOMS.length]];
+    const open = ROOMS.filter(r => !/Bath|Hall/.test(r.name)).reverse();
+    const r = open[i % open.length];
     return { x: r.x + r.w * (0.3 + 0.4 * ((i * 0.37) % 1)), y: r.y + r.h * (0.35 + 0.3 * ((i * 0.61) % 1)) };
   }
   function syncSims() {
@@ -474,6 +483,9 @@ export function openHouse3d(app, state, hid, onExit) {
       sims.push(s);
     }
     simById = Object.fromEntries(sims.map(s => [s.id, s]));
+    // hand out beds up front so the couple gets the main bedroom, then the kids, then everyone else
+    const order = s => partnerOf(s.id, h.members) ? 0 : goesToSchool(s.c) ? 1 : 2;
+    sims.filter(s => !s.visitor).sort((a, b) => order(a) - order(b)).forEach(bedFor);
     if (!selected || !simById[selected.id]) selected = sims.find(s => s.c.player && !s.life.shift) || sims.find(s => !s.visitor && !s.life.shift) || sims[0] || null;
     renderPanel();
   }
@@ -667,14 +679,18 @@ export function openHouse3d(app, state, hid, onExit) {
     pending = null; reindex(); drawObjects(); renderPanel(); updateTip(); persist();
   }
   function paintMenu(i) {
-    openSheet(`Paint the ${ROOMS[i].name.toLowerCase()} floor`, [{
+    const FL = [["wood", "🪵 Wood"], ["tile", "🔲 Tile"], ["carpet", "🧶 Carpet"]];
+    openSheet(`Redo the ${ROOMS[i].name.toLowerCase()} floor`, [{
+      html: `<div class="buy-tabs">${FL.map(([k, l]) => `<button class="${styleOf(i) === k ? "on" : ""}" data-f="${k}">${l}</button>`).join("")}</div>`,
+      bind: n => n.querySelectorAll("button").forEach(b => b.onclick = () => { saved.floors[i] = b.dataset.f; drawObjects(); persist(); paintMenu(i); }),
+    }, {
       html: `<div class="paints">${ROOM_COLORS.map(c => `<button class="swatch${saved.rooms[i] === c ? " on" : ""}" style="background:${c}" data-c="${c}" aria-label="Color ${c}"></button>`).join("")}</div>`,
       bind: n => n.querySelectorAll("button").forEach(b => b.onclick = () => { saved.rooms[i] = b.dataset.c; drawObjects(); closeSheet(); persist(); }),
     }]);
   }
   function buildObjectMenu(o) {
     const it = info(o), refund = Math.round(it.price * SELL_BACK);
-    openSheet(`${it.icon} ${it.label}`, [
+    pieMenu(`${it.icon} ${it.label}`, [
       { label: "Move it", run: () => { pending = { kind: "move", obj: o }; drawObjects(); updateTip(); } },
       { label: "Turn it ⟳", run: () => { o.rot = ((o.rot || 0) + 1) % 4; drawObjects(); persist(); } },
       { label: "Sell it", note: `+${money(refund)}`, run: () => {
@@ -684,14 +700,21 @@ export function openHouse3d(app, state, hid, onExit) {
       } },
     ]);
   }
+  // Buy catalog: category tabs and a grid of little 3D pictures of each piece.
+  let buyCat = null;
   function catalogMenu() {
-    const items = [];
-    for (const cat of [...new Set(Object.values(CATALOG).map(c => c.cat))]) {
-      items.push({ html: `<div class="cat-head">${cat}</div>` });
-      for (const [type, it] of Object.entries(CATALOG).filter(([, v]) => v.cat === cat))
-        items.push({ label: `${it.icon} ${it.label}`, note: money(it.price), disabled: state.funds[hid] < it.price, run: () => { pending = { kind: "buy", type }; updateTip(); } });
-    }
-    openSheet(`Buy furniture <small>(you have ${money(state.funds[hid])})</small>`, items, "tall");
+    const cats = [...new Set(Object.values(CATALOG).map(c => c.cat))];
+    buyCat ||= cats[0];
+    const list = Object.entries(CATALOG).filter(([, v]) => v.cat === buyCat);
+    openSheet(`🛒 Buy <small>· you have ${money(state.funds[hid])}</small>`, [{
+      html: `<div class="buy"><div class="buy-tabs">${cats.map(c => `<button class="${c === buyCat ? "on" : ""}" data-c="${c}">${c}</button>`).join("")}</div>
+        <div class="buy-grid">${list.map(([type, it]) => `<button class="buy-item" data-t="${type}" ${state.funds[hid] < it.price ? "disabled" : ""}>
+          <span class="thumb"><img alt="" src="${thumbOf(type)}"></span><b>${it.label}</b><small>${money(it.price)}</small></button>`).join("")}</div></div>`,
+      bind: n => {
+        n.querySelectorAll(".buy-tabs button").forEach(b => b.onclick = () => { buyCat = b.dataset.c; catalogMenu(); });
+        n.querySelectorAll(".buy-item").forEach(b => b.onclick = () => { closeSheet(); pending = { kind: "buy", type: b.dataset.t }; updateTip(); });
+      },
+    }], "tall buy-sheet");
   }
 
   // ---------- Commands ----------
@@ -771,7 +794,7 @@ export function openHouse3d(app, state, hid, onExit) {
           const others = sims.filter(o => o !== s && !o.life.shift && o.task?.action !== "sleep");
           const night = hour >= 22 || hour < 6, fav = favoriteOf(s.c, state.custom[s.id]);
           if (night && s.needs.energy < 85 && s.visitor) { say(s, "It's late, I'm heading home! 👋"); command(s, { type: "walk", x: DOOR.x, y: DOOR.y + 40, leaving: true, auto: true }); continue; }
-          const pk = night && s.needs.energy < 85 ? { kind: "action", obj: bedFor(s), action: "sleep" } : wantPick(s, hour, day) || chooseAutonomous(s.c, s, others, saved.objects, fav);
+          const pk = night && s.needs.energy < 85 ? { kind: "action", obj: bedFor(s), action: "sleep" } : wantPick(s, hour, day) || ownBed(s, chooseAutonomous(s.c, s, others, saved.objects, fav));
           if (pk?.kind === "action" && pk.obj) command(s, { type: "action", obj: pk.obj, action: pk.action, auto: true });
           if (pk?.kind === "social") command(s, { type: "social", target: pk.target.id, social: autoSocial(s, pk.target), auto: true });
         }
@@ -815,10 +838,24 @@ export function openHouse3d(app, state, hid, onExit) {
     const nx = Math.max(12, Math.min(W - 12, s.x + Math.sin(a) * 24)), ny = Math.max(12, Math.min(H - 12, s.y + Math.cos(a) * 24));
     if (roomAt(nx, ny) === r) { s.x = nx; s.y = ny; }
   }
+  // naps and sleep on their own bed, not whichever one free will grabbed
+  const ownBed = (s, pk) => pk?.kind === "action" && (pk.action === "sleep" || pk.action === "nap") && isBed(objIndex[pk.obj]) ? { ...pk, obj: bedFor(s) || pk.obj } : pk;
+  // Everyone who lives here gets their own bed: couples share a double, kids take single beds.
+  saved.beds ||= {};
+  const isBed = o => o && (o.type === "bed" || o.type === "singlebed");
   function bedFor(s) {
-    const beds = saved.objects.filter(o => o.type === "bed" || o.type === "couch"); if (!beds.length) return null;
+    if (isBed(objIndex[saved.beds[s.id]])) return saved.beds[s.id];
+    if (!s.visitor) {
+      const takenBy = id => Object.entries(saved.beds).filter(([p, b]) => b === id && p !== s.id && isBed(objIndex[b])).map(([p]) => p);
+      const partner = partnerOf(s.id, h.members);
+      const free = saved.objects.filter(isBed).filter(b => { const t = takenBy(b.id); return !t.length || (b.type === "bed" && t.length === 1 && t[0] === partner); });
+      const kid = goesToSchool(s.c);
+      const choice = (partner && free.find(b => takenBy(b.id)[0] === partner)) || free.find(b => b.type === (kid ? "singlebed" : "bed") && !takenBy(b.id).length) || free[0];
+      if (choice) { saved.beds[s.id] = choice.id; return choice.id; }
+    }
+    const beds = saved.objects.filter(o => isBed(o) || o.type === "couch"); if (!beds.length) return null;
     const load = b => sims.filter(o => o !== s && o.task?.obj === b.id).length;
-    beds.sort((a, b) => load(a) - load(b) || (a.type === "bed" ? -1 : 1));
+    beds.sort((a, b) => load(a) - load(b) || (isBed(a) ? -1 : 1));
     return beds[0].id;
   }
   // Free will reads the room: cheer up sad people, flirt with bae, and emotions push certain moves.
@@ -1026,7 +1063,7 @@ export function openHouse3d(app, state, hid, onExit) {
   let tab = "needs";
   function renderPanel() {
     if (mode === "build") {
-      panel.innerHTML = `<div class="build-panel"><div class="funds">${money(state.funds[hid])}</div><button class="btn buy">🛒 Buy furniture</button><button class="btn ghost done">Done</button></div>`;
+      panel.innerHTML = `<div class="build-panel"><div class="funds">${money(state.funds[hid])}</div><button class="btn buy">🛒 Buy</button><button class="btn ghost done">Done</button></div>`;
       panel.querySelector(".buy").onclick = catalogMenu;
       panel.querySelector(".done").onclick = () => setMode("live");
       return;

@@ -52,6 +52,7 @@ export const AFTER = {
   shower:  { label: "Fresh and clean", emotion: "confident", power: 1, mins: 180 },
   bath:    { label: "Relaxing bath", emotion: "happy", power: 1, mins: 180 },
   glam:    { label: "Looking good", emotion: "confident", power: 2, mins: 240 },
+  outfit:  { label: "Fresh fit", emotion: "confident", power: 1, mins: 180 },
   soak:    { label: "Hot tub soak", emotion: "happy", power: 2, mins: 180 },
   play:    { label: "Playtime", emotion: "playful", power: 1, mins: 150 },
   browse:  { label: "Funny videos", emotion: "playful", power: 1, mins: 90 },
