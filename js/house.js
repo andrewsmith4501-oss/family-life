@@ -2,11 +2,13 @@
 // Build mode lets you buy, move and sell furniture and paint rooms. You can invite anyone over.
 import { HOUSEHOLDS, CHARACTERS, byId, relLabel } from "./characters.js";
 import { avatarSvg } from "./avatar.js";
-import { NEEDS, ROOMS, CATALOG, ROOM_COLORS, makeObjects, info, ACTIONS, SOCIALS, canDo, availableSocials,
+import { NEEDS, CATALOG, ROOM_COLORS, info, ACTIONS, SOCIALS, canDo, availableSocials,
   resolveSocial, chooseAutonomous, moodOf, favoriteOf } from "./sim.js";
 import { save } from "./state.js";
+import { planOf, layoutObjects } from "./plans.js";
 
-const W = 360, H = 560, DOOR = { x: 180, y: 545 };
+// The open house's floor plan (see plans.js).
+let W = 360, H = 560, DOOR = { x: 180, y: 545 }, ROOMS = [];
 const GAME_MIN_PER_SEC = 2;   // at 1x, one real second is two game minutes
 const WALK_SPEED = 80;        // logical px per real second at 1x
 const MOOD_TEXT = { happy: "Happy", neutral: "Okay", sad: "Unhappy", annoyed: "Annoyed" };
@@ -27,7 +29,9 @@ export function openHouse(app, state, hid, onExit) {
   const h = HOUSEHOLDS.find(x => x.id === hid);
   const saved = state.houses[hid] ||= {};
   saved.time ??= 8 * 60;
-  saved.objects ||= makeObjects();
+  const plan = planOf(saved, hid);
+  W = plan.w; H = plan.h; DOOR = { x: plan.door, y: H - 15 }; ROOMS = plan.rooms;
+  saved.objects ||= layoutObjects(plan);
   saved.rooms ||= ROOMS.map(r => r.floor);
   saved.pos ||= {};
   let objIndex = {};

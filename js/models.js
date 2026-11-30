@@ -271,6 +271,28 @@ const BUILDERS = {
   lamp: g => { g.add(mesh(geo.cyl(0.15, 0.18, 0.05), mat(BLACK), 0, 0.03, 0)); g.add(box(0.04, 1.4, 0.04, BLACK, 0, 0.72, 0)); g.add(mesh(geo.cyl(0.18, 0.28, 0.32, 14), mat("#fff3c4", { emissive: "#b38f2e" }), 0, 1.5, 0)); },
   flowers: g => { g.add(mesh(geo.cyl(0.1, 0.08, 0.3), mat("#7fb2d9", { transparent: true, opacity: 0.8 }), 0, 0.6, 0)); g.add(box(0.5, 0.45, 0.5, WOOD, 0, 0.22, 0));
     for (const [c, x, z] of [["#e84393", -0.06, 0], ["#fdcb6e", 0.06, 0.04], ["#ff7675", 0, -0.06]]) g.add(mesh(geo.sph(0.07), mat(c), x, 0.85, z)); },
+  counter: g => { g.add(box(1.0, 0.86, 0.62, "#f4f1ea", 0, 0.43, 0)); g.add(box(1.04, 0.05, 0.66, "#3b3f46", 0, 0.885, 0));
+    for (const x of [-0.25, 0.25]) { g.add(box(0.46, 0.7, 0.02, "#e9e4da", x, 0.42, 0.32)); g.add(box(0.12, 0.02, 0.03, STEEL, x + (x < 0 ? 0.15 : -0.15), 0.7, 0.34)); }
+    g.add(box(0.98, 0.08, 0.6, "#2f2a26", 0, 0.04, -0.02)); },
+  sink: g => { BUILDERS.counter(g); g.add(box(0.5, 0.06, 0.36, "#dfe6ea", 0, 0.9, 0.02));
+    g.add(box(0.42, 0.04, 0.28, "#9fb4bf", 0, 0.92, 0.02)); g.add(box(0.04, 0.26, 0.04, STEEL, 0, 1.03, -0.22));
+    const sp = box(0.04, 0.04, 0.16, STEEL, 0, 1.15, -0.15); g.add(sp); },
+  rug: g => { const r = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.02, 1.6), mat("#b5523b", { roughness: 1 })); r.position.y = 0.012; r.receiveShadow = true; g.add(r);
+    const inner = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.021, 1.3), mat("#e9d8b4", { roughness: 1 })); inner.position.y = 0.013; g.add(inner);
+    const mid = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.022, 0.7), mat("#5d7f8e", { roughness: 1 })); mid.position.y = 0.014; g.add(mid);
+    g.userData.flat = true; },
+  nightstand: g => { g.add(box(0.5, 0.5, 0.42, WOOD, 0, 0.25, 0)); g.add(box(0.42, 0.16, 0.02, darken(WOOD, 0.85), 0, 0.32, 0.21)); g.add(box(0.08, 0.02, 0.03, "#d9b56a", 0, 0.32, 0.23));
+    g.add(mesh(geo.cyl(0.05, 0.07, 0.18), mat("#e6dccb"), 0.08, 0.6, -0.04)); g.add(mesh(geo.cyl(0.09, 0.13, 0.14, 14), mat("#fff3c4", { emissive: "#8a6d22" }), 0.08, 0.75, -0.04)); },
+  dresser: g => { g.add(box(1.1, 0.9, 0.48, WOOD, 0, 0.45, 0));
+    for (let r = 0; r < 3; r++) for (const x of [-0.27, 0.27]) { g.add(box(0.5, 0.24, 0.02, darken(WOOD, 0.88), x, 0.17 + r * 0.28, 0.245)); g.add(box(0.1, 0.025, 0.03, "#d9b56a", x, 0.17 + r * 0.28, 0.26)); }
+    g.add(mesh(geo.box(0.6, 0.7, 0.03), mat("#d8eef7", { emissive: "#304550" }), 0, 1.3, -0.2)); g.add(box(0.66, 0.76, 0.02, DARKWOOD, 0, 1.3, -0.22)); },
+  armchair: g => { const c = "#c27c4e"; g.add(box(0.95, 0.4, 0.85, c, 0, 0.3, 0)); g.add(box(0.95, 0.62, 0.2, darken(c, 0.85), 0, 0.62, -0.33));
+    for (const x of [-0.42, 0.42]) g.add(box(0.16, 0.55, 0.85, darken(c, 0.85), x, 0.38, 0)); g.add(box(0.66, 0.12, 0.62, "#d99566", 0, 0.56, 0.05));
+    for (const [x, z] of [[-0.4, -0.35], [0.4, -0.35], [-0.4, 0.35], [0.4, 0.35]]) g.add(box(0.06, 0.1, 0.06, DARKWOOD, x, 0.05, z)); },
+  coffeetable: g => { g.add(box(1.1, 0.06, 0.6, DARKWOOD, 0, 0.42, 0)); legsUnder(g, 1.1, 0.6, 0.4, DARKWOOD); g.add(box(1.0, 0.03, 0.5, WOOD, 0, 0.15, 0));
+    g.add(mesh(geo.cyl(0.05, 0.04, 0.1), mat("#ffffff"), 0.25, 0.5, 0)); g.add(box(0.3, 0.04, 0.22, "#c0392b", -0.2, 0.47, 0.05)); },
+  singlebed: g => { g.add(box(1.0, 0.32, 2.0, WOOD, 0, 0.16, 0)); g.add(box(0.95, 0.16, 1.9, WHITE, 0, 0.4, 0)); g.add(box(1.0, 0.75, 0.1, DARKWOOD, 0, 0.42, -1.0));
+    g.add(box(0.97, 0.06, 1.25, "#e67e22", 0, 0.5, 0.33)); g.add(box(0.5, 0.12, 0.3, WHITE, 0, 0.53, -0.7)); },
   tree: g => { g.add(mesh(geo.cyl(0.08, 0.1, 0.3), mat(DARKWOOD), 0, 0.15, 0));
     [[0.55, 0.7, 0.55], [0.42, 0.6, 1.0], [0.28, 0.5, 1.4]].forEach(([r, h, y]) => g.add(mesh(new THREE.ConeGeometry(r, h, 12), mat("#2e7d32"), 0, y, 0)));
     g.add(mesh(new THREE.OctahedronGeometry(0.1), mat("#ffd700", { emissive: "#b8860b" }), 0, 1.72, 0));
@@ -283,6 +305,10 @@ const BUILDERS = {
 // Where a person stands/sits/lies relative to the object (local units) and which pose they use for each action.
 export const USE = {
   bed:      { pose: { sleep: "lie", nap: "lie" }, at: [0, 0], y: 0, face: "out" },
+  singlebed:{ pose: { sleep: "lie", nap: "lie" }, at: [0, 0], y: -0.04, face: "out" },
+  armchair: { pose: { relax: "sit", read: "sit" }, at: [0, 0.12], y: 0.34, face: "out" },
+  sink:     { pose: { water: "use" }, at: [0, 0.75], face: "in" },
+  dresser:  { pose: { outfit: "use" }, at: [0, 0.8], face: "in" },
   couch:    { pose: { relax: "sit", nap: "lie" }, at: [0, 0.12], y: 0.34, face: "out" },
   computer: { pose: { browse: "sit", games: "sit", work: "sit", homework: "sit" }, at: [0, 0.6], y: 0.2, face: "in" },
   table:    { pose: { snack: "sit", homework: "sit" }, at: [0.4, 0.65], y: 0.2, face: "in" },
@@ -304,6 +330,34 @@ export function useSpot(type, action) {
 export function buildFurniture(type) {
   const g = new THREE.Group();
   (BUILDERS[type] || BUILDERS.plant)(g);
-  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.traverse(o => { if (o.isMesh) { o.castShadow = !g.userData.flat; o.receiveShadow = true; } });
   return g;
+}
+
+// Little catalog pictures, rendered once per piece with a tiny offscreen renderer and cached as images.
+const thumbs = new Map();
+let thumbKit = null;
+export function thumbOf(type) {
+  if (thumbs.has(type)) return thumbs.get(type);
+  try {
+    if (!thumbKit) {
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.setSize(160, 160, false); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight("#ffffff", "#b9a88f", 1.4));
+      const sun = new THREE.DirectionalLight("#fff4e0", 2.2); sun.position.set(3, 6, 5); scene.add(sun);
+      const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
+      thumbKit = { renderer, scene, camera };
+    }
+    const { renderer, scene, camera } = thumbKit;
+    const g = buildFurniture(type); scene.add(g);
+    const box3 = new THREE.Box3().setFromObject(g), size = box3.getSize(new THREE.Vector3()), mid = box3.getCenter(new THREE.Vector3());
+    const r = Math.max(size.x, size.y, size.z) * 1.9 + 0.4;
+    camera.position.set(mid.x + r * 0.62, mid.y + r * 0.55, mid.z + r * 0.62); camera.lookAt(mid);
+    renderer.render(scene, camera);
+    const url = renderer.domElement.toDataURL("image/png");
+    scene.remove(g);
+    thumbs.set(type, url);
+    return url;
+  } catch (e) { return ""; }
 }
