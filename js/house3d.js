@@ -50,19 +50,19 @@ export function openHouse3d(app, state, hid, onExit) {
 
   // ---------- Page ----------
   app.innerHTML = "";
-  const bar = el(`<header class="bar play-bar" style="--hc:${h.color}">
-    <button class="back" aria-label="Leave house">‹</button>
-    <div class="ptitle"><h1>${h.name}</h1><div class="clock"></div></div>
-    <div class="speeds">${[0, 1, 2, 3].map(s => `<button data-s="${s}" aria-label="Speed ${s}">${s === 0 ? "❚❚" : "▶".repeat(s)}</button>`).join("")}</div>
-  </header>`);
-  const clock = bar.querySelector(".clock");
-  bar.querySelector(".back").onclick = () => leave();
-  bar.querySelectorAll(".speeds button").forEach(b => b.onclick = () => { if (mode === "live") setSpeed(+b.dataset.s); });
-  const setSpeed = s => { speed = s; bar.querySelectorAll(".speeds button").forEach(b => b.classList.toggle("on", +b.dataset.s === s)); };
-
+  // Full-screen 3D with a floating game HUD on top (original layout, modern life-sim feel).
+  app.classList.add("play3d");
   const view = el(`<div class="view3d"><canvas></canvas><div class="labels"></div>
-    <div class="cam"><button data-r="-1" aria-label="Rotate left">⟲</button><button data-z="1" aria-label="Zoom in">＋</button><button data-z="-1" aria-label="Zoom out">－</button><button data-r="1" aria-label="Rotate right">⟳</button></div>
-    <div class="build-tip hidden"></div><div class="toasts"></div></div>`);
+    <div class="hud-top"><button class="back glass" aria-label="Leave house">‹</button><div class="hname glass" style="--hc:${h.color}"><span class="dot"></span>${h.name}</div></div>
+    <div class="hud-time glass"><div class="clock"></div><div class="speeds">${[0, 1, 2, 3].map(s => `<button data-s="${s}" aria-label="Speed ${s}">${s === 0 ? "❚❚" : "▶".repeat(s)}</button>`).join("")}</div><div class="funds"></div></div>
+    <div class="hud-fam"></div>
+    <div class="hud-side"><button class="glass round" data-tool="build" aria-label="Build and buy">🔨</button><button class="glass round" data-tool="invite" aria-label="Phone">📱</button>
+      <button class="glass round follow" data-tool="follow" aria-label="Follow">🎯</button><button class="glass round" data-r="-1" aria-label="Rotate left">⟲</button><button class="glass round" data-r="1" aria-label="Rotate right">⟳</button></div>
+    <div class="build-tip hidden"></div><div class="toasts"></div><div class="pie hidden"></div></div>`);
+  const clock = view.querySelector(".clock"), fundsEl = view.querySelector(".hud-time .funds"), fam = view.querySelector(".hud-fam"), pie = view.querySelector(".pie");
+  view.querySelector(".back").onclick = () => leave();
+  view.querySelectorAll(".speeds button").forEach(b => b.onclick = () => { if (mode === "live") setSpeed(+b.dataset.s); });
+  const setSpeed = s => { speed = s; view.querySelectorAll(".speeds button").forEach(b => b.classList.toggle("on", +b.dataset.s === s)); };
   const canvas = view.querySelector("canvas"), labels = view.querySelector(".labels"), tip = view.querySelector(".build-tip"), toasts = view.querySelector(".toasts");
   // little news popups, like "Von got promoted!"
   function toast(text) {
@@ -70,9 +70,10 @@ export function openHouse3d(app, state, hid, onExit) {
     while (toasts.children.length > 3) toasts.lastElementChild.remove();
     setTimeout(() => n.classList.add("out"), 4200); setTimeout(() => n.remove(), 4800);
   }
-  const panel = el(`<section class="panel"></section>`);
+  const panel = el(`<section class="panel glass"></section>`);
   const sheet = el(`<div class="sheet hidden"></div>`);
-  app.append(bar, view, panel, sheet);
+  view.append(panel);
+  app.append(view, sheet);
 
   // ---------- Three.js scene ----------
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -290,17 +291,26 @@ export function openHouse3d(app, state, hid, onExit) {
   fenceRun(-FX, -FZ, FX, -FZ); fenceRun(-FX, FZ, FX, FZ, { x: doorW.x, z: FZ }); fenceRun(-FX, -FZ, -FX, FZ); fenceRun(FX, -FZ, FX, FZ);
 
   // ---------- Camera ----------
-  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
-  const cam = { az: Math.PI / 4, el: 0.62, zoom: 1.45, target: new THREE.Vector3(0, 0, 0) };
+  // Perspective camera like a modern life sim: close and low when zoomed in, high overview when zoomed out.
+  // The HUD panel covers the bottom of the screen, so the view is shifted up to keep the action centered above it.
+  const FOV = 30, ZMIN = 0.8, ZMAX = 4;
+  const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 300);
+  const cam = { az: Math.PI / 4, el: 0.62, zoom: 2.2, follow: true, target: new THREE.Vector3(0, 0, 0) };
+  const clampZoom = z => Math.max(ZMIN, Math.min(ZMAX, z));
+  let viewH = 1;   // world height visible at the target, for panning
   function placeCamera() {
-    const r = 60;
-    camera.position.set(cam.target.x + Math.sin(cam.az) * Math.cos(cam.el) * r, Math.sin(cam.el) * r, cam.target.z + Math.cos(cam.az) * Math.cos(cam.el) * r);
-    camera.lookAt(cam.target);
     const rect = view.getBoundingClientRect();
     const aspect = rect.width / Math.max(1, rect.height);
-    const base = aspect < 0.8 ? 12.5 / aspect * 0.62 : 16;   // fit the whole house on a phone
-    const half = base / cam.zoom;
-    camera.left = -half * aspect; camera.right = half * aspect; camera.top = half; camera.bottom = -half;
+    const base = aspect < 0.8 ? 12.5 / aspect * 0.62 : 16;   // fit the whole house on a phone at zoom 1
+    viewH = 2 * base / cam.zoom;
+    const t = (cam.zoom - ZMIN) / (ZMAX - ZMIN);
+    cam.el = 0.86 - t * 0.38;
+    const r = viewH / 2 / Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    camera.position.set(cam.target.x + Math.sin(cam.az) * Math.cos(cam.el) * r, Math.sin(cam.el) * r, cam.target.z + Math.cos(cam.az) * Math.cos(cam.el) * r);
+    camera.lookAt(cam.target);
+    camera.aspect = aspect;
+    const ph = mode === "build" ? 0 : Math.min(rect.height * 0.45, panel.offsetHeight || 0);
+    camera.setViewOffset(rect.width, rect.height, 0, ph / 2, rect.width, rect.height);
     camera.updateProjectionMatrix();
     updateWalls();
   }
@@ -309,12 +319,15 @@ export function openHouse3d(app, state, hid, onExit) {
     renderer.setSize(r.width, r.height, false);
     placeCamera();
   }
-  const ro = new ResizeObserver(resize); ro.observe(view);
+  const ro = new ResizeObserver(resize); ro.observe(view); ro.observe(panel);
+  const setFollow = on => { cam.follow = on; view.querySelector(".follow").classList.toggle("on", on); };
 
-  view.querySelectorAll(".cam button").forEach(b => b.onclick = e => {
-    e.stopPropagation();
+  view.querySelectorAll(".hud-side button").forEach(b => b.onclick = e => {
+    e.stopPropagation(); closePie();
     if (b.dataset.r) cam.azTarget = (cam.azTarget ?? cam.az) + Math.PI / 2 * +b.dataset.r;
-    if (b.dataset.z) cam.zoom = Math.max(0.8, Math.min(3, cam.zoom * (+b.dataset.z > 0 ? 1.3 : 1 / 1.3)));
+    if (b.dataset.tool === "build") return setMode(mode === "build" ? "live" : "build");
+    if (b.dataset.tool === "invite") return inviteMenu();
+    if (b.dataset.tool === "follow") { if (cam.follow) setFollow(false); else if (selected) focusOn(selected); }
     placeCamera();
   });
 
@@ -334,12 +347,13 @@ export function openHouse3d(app, state, hid, onExit) {
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 8) drag.moved = true;
     if (pointers.size === 2 && drag.pinch) {
       const p = pinchInfo();
-      cam.zoom = Math.max(0.8, Math.min(3, cam.zoom * p.d / drag.pinch.d));
+      cam.zoom = clampZoom(cam.zoom * p.d / drag.pinch.d);
       cam.az -= (p.a - drag.pinch.a); cam.azTarget = undefined;
       drag.pinch = p; drag.moved = true; placeCamera();
     } else if (pointers.size === 1 && drag.moved) {
-      const k = (camera.right - camera.left) / canvas.clientWidth;
+      const k = viewH / canvas.clientHeight;
       const dx = (e.clientX - prev.x) * k, dy = (e.clientY - prev.y) * k / Math.sin(cam.el);
+      setFollow(false);
       const right = new THREE.Vector3(Math.cos(cam.az), 0, -Math.sin(cam.az));
       const fwd = new THREE.Vector3(Math.sin(cam.az), 0, Math.cos(cam.az));
       cam.target.addScaledVector(right, -dx).addScaledVector(fwd, -dy);
@@ -355,7 +369,7 @@ export function openHouse3d(app, state, hid, onExit) {
   };
   canvas.addEventListener("pointerup", endPointer);
   canvas.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); drag = null; });
-  canvas.addEventListener("wheel", e => { e.preventDefault(); cam.zoom = Math.max(0.8, Math.min(3, cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); placeCamera(); }, { passive: false });
+  canvas.addEventListener("wheel", e => { e.preventDefault(); cam.zoom = clampZoom(cam.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); placeCamera(); }, { passive: false });
   function pinchInfo() {
     const [a, b] = [...pointers.values()];
     return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, a: Math.atan2(b.y - a.y, b.x - a.x) };
@@ -378,8 +392,10 @@ export function openHouse3d(app, state, hid, onExit) {
     return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p) ? p : null;
   }
 
+  let lastTap = { x: 0, y: 0 };
   function tap(cx, cy) {
-    closeSheet();
+    closeSheet(); closePie();
+    lastTap = { x: cx, y: cy };
     const fp = floorPoint(cx, cy);
     const lp = fp && fromW(fp);
     const inside = lp && lp.x >= 0 && lp.x <= W && lp.y >= 0 && lp.y <= H;
@@ -434,6 +450,12 @@ export function openHouse3d(app, state, hid, onExit) {
     const visitors = Object.entries(state.away).filter(([, at]) => at === hid).map(([id]) => id);
     return [...members, ...visitors];
   }
+  // first visit: spread people around the house instead of piling them on the doormat
+  const SPAWN_ROOMS = [1, 0, 3, 4, 5, 1, 0, 5];
+  function spawn(i) {
+    const r = ROOMS[SPAWN_ROOMS[i % SPAWN_ROOMS.length]];
+    return { x: r.x + r.w * (0.3 + 0.4 * ((i * 0.37) % 1)), y: r.y + r.h * (0.35 + 0.3 * ((i * 0.61) % 1)) };
+  }
   function syncSims() {
     const ids = presentIds();
     sims = sims.filter(s => { if (ids.includes(s.id)) return true; simGroup.remove(s.model); s.label.remove(); return false; });
@@ -442,7 +464,7 @@ export function openHouse3d(app, state, hid, onExit) {
       const c = byId[id], p = saved.pos[id];
       const s = { id, c, visitor: !h.members.includes(id),
         needs: state.needs[id] ||= Object.fromEntries(Object.keys(NEEDS).map(n => [n, 70 + Math.random() * 25])),
-        x: p?.x ?? DOOR.x, y: p?.y ?? DOOR.y - 10, task: null, idle: Math.random() * 6, bubble: null, mood: "happy", heading: 0, phase: Math.random() * 10,
+        x: p?.x ?? spawn(sims.length).x, y: p?.y ?? spawn(sims.length).y, task: null, idle: Math.random() * 6, bubble: null, mood: "happy", heading: 0, phase: Math.random() * 10,
         life: lifeOf(state, id), queue: [] };
       s.em = emotionOf(s.life, s.needs, c);
       fillWants(c, s.life, { hasPartner: !!partnerOf(id, ALL_IDS) });
@@ -482,6 +504,40 @@ export function openHouse3d(app, state, hid, onExit) {
   }
   function closeSheet() { sheet.classList.add("hidden"); }
 
+  // Radial menu that opens where you tapped, like a modern life sim. Long lists page with "More…".
+  function pieMenu(title, items, sub = "", who = null) {
+    const PER = 7, pages = [];
+    for (let i = 0; i < items.length; i += PER) pages.push(items.slice(i, i + PER));
+    let page = 0;
+    const draw = () => {
+      const r = view.getBoundingClientRect();
+      const list = [...(pages[page] || [])];
+      if (pages.length > 1) list.push({ label: page < pages.length - 1 ? "More…" : "‹ Back", more: true });
+      // two arcs of choices hugging a center card: first choices at the top, right side first
+      const n = list.length, CW = 124, GAP = 10, ROW = 46, rows = Math.ceil(n / 2);
+      const top = 70, bottom = r.height - (panel.offsetHeight || 0) - 12, half = rows * ROW / 2 + 10;
+      const cx = Math.max(CW / 2 + 150, Math.min(r.width - CW / 2 - 150, lastTap.x - r.left));
+      const cy = Math.max(top + half, Math.min(bottom - half, lastTap.y - r.top));
+      const face = who ? `<span class="pie-face">${avatarSvg(state.looks[who.id], { age: who.c.age, years: who.c.years, size: 34 })}</span>` : "";
+      pie.innerHTML = `<div class="pie-center" style="left:${cx}px;top:${cy}px;width:${CW}px">${face}<b>${title}</b>${sub}</div>` + list.map((it, i) => {
+        const right = n === 1 || i % 2 === 0, row = n === 1 ? 0 : Math.floor(i / 2);
+        const off = row - (rows - 1) / 2, bulge = 14 - Math.abs(off) * 9;
+        const y = cy + off * ROW, x = right ? cx + CW / 2 + GAP + bulge : cx - CW / 2 - GAP - bulge;
+        return `<button class="pie-item${it.main ? " main" : ""}${it.more ? " more" : ""}" data-i="${i}" style="left:${x}px;top:${y}px;--tx:${right ? "0%" : "-100%"};--d:${i * 22}ms;--sx:${cx - x}px;--sy:${cy - y}px" ${it.disabled ? "disabled" : ""}>${it.label}${it.note ? `<small>${it.note}</small>` : ""}</button>`;
+      }).join("");
+      pie.querySelectorAll(".pie-item").forEach(b => b.onclick = e => {
+        e.stopPropagation();
+        const it = list[+b.dataset.i];
+        if (it.more) { page = (page + 1) % pages.length; return draw(); }
+        closePie(); it.run();
+      });
+    };
+    draw();
+    pie.classList.remove("hidden");
+    pie.onclick = e => { if (e.target === pie) closePie(); };
+  }
+  function closePie() { pie.classList.add("hidden"); pie.innerHTML = ""; }
+
   function objectMenu(o) {
     if (!o || !selected) return;
     const it = info(o);
@@ -495,7 +551,7 @@ export function openHouse3d(app, state, hid, onExit) {
       run: () => order(selected, { type: "action", obj: o.id, action: a }),
     }));
     if (o.type === "computer" && !goesToSchool(selected.c)) items.push({ label: selected.life.job ? "💼 Look for a new job" : "💼 Find a job", run: () => jobMenu(selected) });
-    openSheet(`${it.icon} ${it.label} · ${selected.c.name}`, items);
+    pieMenu(`${it.icon} ${it.label}`, items);
   }
   // ---------- Relationships ----------
   state.rom ||= {};
@@ -515,15 +571,16 @@ export function openHouse3d(app, state, hid, onExit) {
     if (selected.life.shift) { selected = s; renderPanel(); return; }
     const rel = state.rel[`${selected.id}|${s.id}`];
     const em = selected.em.emotion;
-    const items = [{ html: `<div class="relhead">${EMOTIONS[s.em.emotion].icon} ${s.c.name} is feeling ${emotionText(s.em).toLowerCase()}${relBars(selected, s)}</div>` }];
+    const items = [];
     for (const t of availableSocials(selected.c, s.c, rel, socialCtx(selected, s))) {
       const boost = socialBonus(em, t) > 0;
       items.push({ label: SOCIALS[t].label + (boost ? ` ${EMOTIONS[em].icon}` : ""), note: boost ? `${EMOTIONS[em].label} boost` : "",
         run: () => order(selected, { type: "social", target: s.id, social: t }) });
     }
-    items.push({ label: `▶ Play as ${s.c.name}`, run: () => { selected = s; renderPanel(); } });
-    if (s.visitor) items.push({ label: `👋 Send ${s.c.name} home`, run: () => sendHome(s.id) });
-    openSheet(`${selected.c.name} → ${s.c.name} <small>(${relLabel(selected.id, s.id)})</small>`, items);
+    items.push({ label: `▶ Play as ${s.c.name}`, main: true, run: () => { selected = s; renderPanel(); } });
+    if (s.visitor) items.push({ label: `👋 Send home`, run: () => sendHome(s.id) });
+    pieMenu(s.c.name, items, `<small>${relLabel(selected.id, s.id)} · ${EMOTIONS[s.em.emotion].icon} ${emotionText(s.em)}</small>${relBars(selected, s)}`, s);
+
   }
 
   // ---------- Jobs, wants and rewards ----------
@@ -592,7 +649,8 @@ export function openHouse3d(app, state, hid, onExit) {
     view.classList.toggle("building", m === "build");
     setSpeed(m === "build" ? 0 : 1);
     simGroup.visible = m !== "build"; labels.style.display = m === "build" ? "none" : "";
-    drawObjects(); renderPanel(); updateTip();
+    if (m === "build") { setFollow(false); cam.zoom = Math.min(cam.zoom, 1.3); cam.target.set(0, 0, 0); } else if (selected) focusOn(selected);
+    closePie(); drawObjects(); renderPanel(); updateTip(); placeCamera();
   }
   function updateTip() {
     if (mode !== "build") { tip.classList.add("hidden"); return; }
@@ -856,12 +914,19 @@ export function openHouse3d(app, state, hid, onExit) {
 
   // ---------- Draw ----------
   const tmp = new THREE.Vector3();
+  let lastRender = performance.now();
   function render(now) {
+    const rdt = Math.min(0.5, (now - lastRender) / 1000); lastRender = now;
     clockT += 1 / 60;
     if (cam.azTarget !== undefined) {
       const d = cam.azTarget - cam.az;
       if (Math.abs(d) < 0.01) { cam.az = cam.azTarget; cam.azTarget = undefined; } else cam.az += d * 0.18;
       placeCamera();
+    }
+    // camera glides after the active person
+    if (cam.follow && mode === "live" && selected && !selected.life.shift) {
+      const w = toW(selected.x, selected.y), dx = w.x - cam.target.x, dz = w.z - cam.target.z;
+      if (dx * dx + dz * dz > 0.0004) { const k = 1 - Math.exp(-rdt * 5); cam.target.x += dx * k; cam.target.z += dz * k; placeCamera(); }
     }
     clock.textContent = fmtTime(saved.time);
     // daylight follows the clock
@@ -907,7 +972,10 @@ export function openHouse3d(app, state, hid, onExit) {
       s.label.style.setProperty("--mood", EMOTIONS[s.em.emotion].color);
       const b = s.label.querySelector(".bubble");
       const zzz = t?.phase === "do" && (t.action === "sleep" || t.action === "nap") ? "💤" : "";
-      const txt = s.bubble && now < s.bubble.until ? s.bubble.text : zzz;
+      // a thought bubble when a need gets low, so you can read the household at a glance
+      let thought = "";
+      if (!zzz && !(t?.phase === "do")) { const k = Object.keys(NEEDS).reduce((a, b) => s.needs[a] <= s.needs[b] ? a : b); if (s.needs[k] < 22) thought = `💭 ${NEEDS[k].icon}`; }
+      const txt = s.bubble && now < s.bubble.until ? s.bubble.text : zzz || thought;
       if (txt) {
         if (b.dataset.t !== txt) { b.dataset.t = txt; b.textContent = txt; }
         b.classList.add("show");
@@ -965,19 +1033,24 @@ export function openHouse3d(app, state, hid, onExit) {
     }
     const kid = selected && goesToSchool(selected.c);
     panel.innerHTML = `
-      <div class="who"><div class="pface"></div><div class="pinfo"><b class="pname"></b><small class="pstatus"></small></div><div class="queue"></div></div>
-      <div class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${k === "job" && kid ? "School" : l}</button>`).join("")}</div>
-      <div class="tabbody"></div>
-      <div class="row"><div class="switch">${sims.map(s => `<button data-id="${s.id}" class="${s === selected ? "on" : ""}${s.visitor ? " vis" : ""}${s.life.shift ? " out" : ""}" aria-label="Play as ${s.c.name}">${avatarSvg(state.looks[s.id], { age: s.c.age, years: s.c.years, size: 30 })}${s.life.shift ? `<em>${s.life.shift.kind === "school" ? "🎒" : "💼"}</em>` : ""}</button>`).join("")}</div>
-      <div class="tools"><span class="funds">${money(state.funds[hid])}</span><button class="tool invite">👋 Invite</button><button class="tool build">🔨 Build</button></div></div>`;
-    panel.querySelectorAll(".switch button").forEach(b => b.onclick = () => {
+      <button class="grip" aria-label="Show or hide details"></button>
+      <div class="who"><button class="pface" aria-label="Find them"></button><div class="pinfo"><b class="pname"></b><small class="pstatus"></small></div><div class="queue"></div></div>
+      <div class="drawer"><div class="tabs">${TABS.map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${k === "job" && kid ? "School" : l}</button>`).join("")}</div>
+      <div class="tabbody"></div></div>`;
+    // household portraits float down the left edge
+    fam.innerHTML = sims.map(s => `<button data-id="${s.id}" class="glass${s === selected ? " on" : ""}${s.visitor ? " vis" : ""}${s.life.shift ? " out" : ""}" style="--ec:${EMOTIONS[s.em.emotion].color}" aria-label="Play as ${s.c.name}">${avatarSvg(state.looks[s.id], { age: s.c.age, years: s.c.years, size: 34 })}${s.life.shift ? `<em>${s.life.shift.kind === "school" ? "🎒" : "💼"}</em>` : ""}</button>`).join("");
+    fam.querySelectorAll("button").forEach(b => b.onclick = () => {
+      closePie();
       const s = simById[b.dataset.id];
-      if (s === selected && !s.life.shift) focusOn(s);   // tap the same face again to find them
-      selected = s; renderPanel();
+      if (s === selected && !s.life.shift) { focusOn(s); return; }   // tap the same face again to find them
+      selected = s; if (!s.life.shift) focusOn(s); renderPanel();
     });
-    panel.querySelectorAll(".tabs button").forEach(b => b.onclick = () => { tab = b.dataset.tab; renderPanel(); });
-    panel.querySelector(".invite").onclick = inviteMenu;
-    panel.querySelector(".build").onclick = () => setMode("build");
+    panel.querySelector(".grip").onclick = () => { panel.classList.toggle("collapsed"); placeCamera(); };
+    panel.querySelector(".pface").onclick = () => { if (selected && !selected.life.shift) focusOn(selected); };
+    panel.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+      if (tab === b.dataset.tab) { panel.classList.toggle("collapsed"); placeCamera(); return; }
+      tab = b.dataset.tab; panel.classList.remove("collapsed"); renderPanel(); placeCamera();
+    });
     // buttons inside the tab body and queue are redrawn often, so listen once on the panel
     panel.onclick = e => {
       const q = e.target.closest("[data-q]"); if (q && selected) return cancelQueued(selected, +q.dataset.q);
@@ -989,7 +1062,7 @@ export function openHouse3d(app, state, hid, onExit) {
       else if (act === "quit") { delete s.life.job; say(s, "I quit! ✌🏾"); renderPanel(); persist(); }
       else if (act === "rel") { const o = simById[a.dataset.id]; if (o && o !== s && !o.life.shift) simTapped(o); }
     };
-    if (selected) panel.querySelector(".pface").innerHTML = avatarSvg(state.looks[selected.id], { age: selected.c.age, years: selected.c.years, size: 44 });
+    if (selected) panel.querySelector(".pface").innerHTML = avatarSvg(state.looks[selected.id], { age: selected.c.age, years: selected.c.years, size: 52 });
     updatePanel();
   }
   // the next weekday shift that hasn't happened yet
@@ -1046,16 +1119,18 @@ export function openHouse3d(app, state, hid, onExit) {
     return `<div class="rels">${rows.map(({ c, v }) => `<button class="rel" data-act="rel" data-id="${c.id}"><span>${c.name}${isCouple(s.id, c.id) ? " 💕" : ""}</span><small>${relLabel(s.id, c.id)} · ${friendLabel(v)}</small><span class="meter"><i style="width:${v}%;background:#2ecc71"></i></span></button>`).join("")}</div>`;
   }
   function updatePanel() {
-    const f = panel.querySelector(".funds"); if (f) f.textContent = money(state.funds[hid]);
+    fundsEl.textContent = money(state.funds[hid]);
     if (mode === "build") return;
     const s = selected;
-    if (!s) { panel.querySelector(".pname").textContent = "Nobody's home"; panel.querySelector(".pstatus").textContent = "Tap Invite to call someone over."; return; }
+    if (!s) { panel.querySelector(".pname").textContent = "Nobody's home"; panel.querySelector(".pstatus").textContent = "Tap the 📱 phone to call someone over."; return; }
     panel.querySelector(".pname").textContent = s.c.name + (s.visitor ? " (visiting)" : "");
     const t = s.task, e = EMOTIONS[s.em.emotion];
     const status = s.life.shift ? `${s.life.shift.kind === "school" ? "At school" : "At work"} · back around ${fmtHour(s.life.shift.back)}`
       : !t ? "Free time" : t.type === "walk" ? (t.shift ? "Heading out" : "Walking") : t.type === "social"
       ? `Going to ${SOCIALS[t.social].label.replace(/^[^A-Za-z]+/, "").toLowerCase()} with ${simById[t.target]?.c.name || "someone"}`
       : t.phase === "walk" ? `Heading to the ${info(objIndex[t.obj] || { type: "plant" }).label.toLowerCase()}` : ACTIONS[t.action].verb;
+    panel.querySelector(".pface").style.setProperty("--ec", e.color);
+    fam.querySelectorAll("button").forEach(b => { const x = simById[b.dataset.id]; if (x) b.style.setProperty("--ec", EMOTIONS[x.em.emotion].color); });
     panel.querySelector(".pstatus").innerHTML = `<span class="epill" style="--ec:${e.color}">${e.icon} ${emotionText(s.em)}</span> ${status}`;
     // action queue: what they're doing now, then what's lined up. Tap one to cancel it.
     const q = s.life.shift ? [] : [t, ...s.queue].filter(Boolean);
@@ -1068,16 +1143,18 @@ export function openHouse3d(app, state, hid, onExit) {
     }
   }
 
-  function focusOn(s) { const w = toW(s.x, s.y); cam.target.set(w.x, 0, w.z); cam.zoom = Math.max(cam.zoom, 2.2); placeCamera(); }
+  function focusOn(s) { cam.zoom = Math.max(cam.zoom, 2); setFollow(true); placeCamera(); }
   function persist() { for (const s of sims) saved.pos[s.id] = { x: s.x, y: s.y }; save(state); }
-  function leave() { persist(); running = false; ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); onExit(); }
+  function leave() { persist(); running = false; app.classList.remove("play3d"); ro.disconnect(); renderer.setAnimationLoop(null); renderer.dispose(); onExit(); }
   document.addEventListener("visibilitychange", () => { if (document.hidden && running) persist(); });
 
   drawObjects();
   syncSims();
   setSpeed(1);
+  setFollow(true);
+  if (selected) { const w = toW(selected.x, selected.y); cam.target.set(w.x, 0, w.z); }
   resize();
-  if (location.hash === "#debug") window.__house = { get sims() { return sims; }, get simById() { return simById; }, get selected() { return selected; }, roomAt, doors, cam, placeCamera, toW, saved, state, order, command, setSpeed, step, renderPanel, setTab: t => { tab = t; renderPanel(); } };
+  if (location.hash === "#debug") window.__house = { get sims() { return sims; }, get simById() { return simById; }, get selected() { return selected; }, roomAt, doors, cam, camera, placeCamera, objIndex: () => objIndex, objGroup, toW, saved, state, order, command, setSpeed, step, renderPanel, setTab: t => { tab = t; renderPanel(); } };
   renderer.setAnimationLoop(() => {
     if (!running) return;
     const now = performance.now(), dt = Math.min(0.1, (now - lastFrame) / 1000);
