@@ -3,6 +3,7 @@ import * as THREE from "../vendor/three.module.min.js";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
 import { OPTIONS, LABELS, OPTION_TEXT, COLOR_KEYS, LOOK_DEFAULTS } from "./avatar.js";
 import { buildPerson, animatePerson, setMood } from "./models.js";
+import { sfx } from "./sound.js";
 
 const GROUPS = [
   ["Body", "🧍🏾", ["skin", "body", "height"]],
@@ -95,7 +96,7 @@ export function openCreator(app, c, look, onDone) {
         const v = COLOR_KEYS.has(k) ? i : val;
         const b = el(COLOR_KEYS.has(k) ? `<button class="swatch" style="background:${val}" aria-label="${LABELS[k]} ${i + 1}"></button>` : `<button class="pill">${nice(val)}</button>`);
         if (look[k] === v) b.classList.add("on");
-        b.onclick = () => { look[k] = v; box.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); rebuild(); frame(); spin = 0.06; };
+        b.onclick = () => { sfx("pick"); look[k] = v; box.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); rebuild(); frame(); spin = 0.06; };
         box.append(b);
       });
       opts.append(row);
@@ -103,6 +104,7 @@ export function openCreator(app, c, look, onDone) {
   }
   root.querySelectorAll(".cap-tabs button").forEach(b => b.onclick = () => { group = +b.dataset.g; drawOpts(); frame(); });
   root.querySelector(".cap-dice").onclick = () => {
+    sfx("present");
     const r = k => Math.floor(Math.random() * OPTIONS[k].length);
     look.top = OPTIONS.top[r("top")]; look.shirt = r("shirt"); look.pants = r("pants"); look.shoes = r("shoes");
     rebuild(); frame(); spin = 0.12; group = 3; drawOpts();

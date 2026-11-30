@@ -25,7 +25,7 @@ function face(id, size = 72, mood = "happy") { return avatarSvg(state.looks[id],
 
 function showHouseholds() {
   app.innerHTML = "";
-  app.append(el(`<header class="bar"><h1>Neighborhood</h1></header>`));
+  app.append(el(`<header class="hero"><div class="logo">K Manner</div><div class="tag">Your people. Your house. Your rules.</div><div class="hood">🏘️ Neighborhood</div></header>`));
   const list = el(`<main class="scroll"><p class="hint">Tap a house to meet who lives there.</p><div class="houses"></div></main>`);
   const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   let tipHidden = false; try { tipHidden = localStorage.getItem("kfam-tip-hidden") === "1"; } catch (e) {}

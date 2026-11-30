@@ -55,7 +55,10 @@ export const CATALOG = {
   rug:      { icon: "🟫", label: "Rug",           price: 120, cat: "Decor",    actions: [] },
   coffeetable:{ icon: "☕", label: "Coffee table", price: 120, cat: "Decor",    actions: [] },
   flowers:  { icon: "💐", label: "Flowers",       price: 30,  cat: "Decor",    actions: [] },
-  tree:     { icon: "🎄", label: "Christmas tree",price: 150, cat: "Decor",    actions: ["admire"] },
+  tree:     { icon: "🎄", label: "Christmas tree",price: 150, cat: "Decor",    actions: ["admire", "presents"] },
+  // Things that show up on their own (never in the Buy catalog)
+  dishes:   { icon: "🍽️", label: "Dirty dishes",  price: 0,   cat: "Hidden",   actions: ["clean"] },
+  pizza:    { icon: "🍕", label: "Pizza",         price: 0,   cat: "Hidden",   actions: ["pizza"] },
 };
 
 // Starting furniture for every house.
@@ -97,6 +100,9 @@ export const ACTIONS = {
   read:   { label: "Read a book",    verb: "Reading",      mins: 45,  gain: { fun: 0.9 } },
   work:   { label: "Work from home ($)", verb: "Working",  mins: 240, gain: { fun: -0.15, energy: -0.08 }, pay: 60, adultsOnly: true },
   homework:{ label: "Do homework",  verb: "Doing homework", mins: 45, gain: { fun: -0.1 }, kidsOnly: true },
+  clean:  { label: "Clean up",       verb: "Cleaning up",  mins: 10,  gain: { fun: -0.1 } },
+  pizza:  { label: "Grab a slice",   verb: "Eating pizza", mins: 15,  gain: { hunger: 3.2, fun: 0.4 } },
+  presents:{ label: "Open presents", verb: "Opening presents", mins: 15, gain: { fun: 3, social: 0.5 } },
   water:  { label: "Drink some water", verb: "Drinking water", mins: 5, gain: { hunger: 0.6, energy: 0.3 } },
   outfit: { label: "Change outfit",  verb: "Changing clothes", mins: 10, gain: { fun: 1.2, hygiene: 0.5 } },
   workout:{ label: "Work out",       verb: "Working out",  mins: 40,  gain: { fun: 0.8, energy: -0.3, hygiene: -0.4 }, adultsOnly: true },
@@ -112,7 +118,7 @@ export function favoriteOf(c, custom) {
 }
 
 // Which need each action mostly fixes, for free will.
-const FIXES = { hunger: ["cook", "grill", "snack"], energy: ["sleep", "nap"],
+const FIXES = { hunger: ["pizza", "cook", "grill", "snack"], energy: ["sleep", "nap"],
   fun: ["games", "tv", "play", "read", "browse", "dance", "music", "fish", "admire", "soak"],
   hygiene: ["shower", "bath"], bladder: ["toilet"] };
 

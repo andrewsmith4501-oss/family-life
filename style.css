@@ -279,7 +279,7 @@ button, .stage, .sim, .obj { touch-action: manipulation; -webkit-user-select: no
 .pie-face { width: 38px; height: 38px; border-radius: 50%; overflow: hidden; background: #fff; display: grid; place-items: center; }
 .pie-face svg { margin-top: 6px; }
 .pie-item { position: absolute; transform: translate(var(--tx, -50%), -50%); background: rgba(255,255,255,.95); color: var(--ink); border-radius: 999px; padding: 8px 14px;
-  font-size: 14px; font-weight: 700; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 4px 14px rgba(20,30,60,.28);
+  font-size: 14px; font-weight: 700; white-space: normal; text-align: center; overflow: hidden; box-shadow: 0 4px 14px rgba(20,30,60,.28);
   display: flex; flex-direction: column; align-items: center; line-height: 1.15; animation: pie-in .22s cubic-bezier(.2,1.4,.4,1) both; animation-delay: var(--d, 0ms); }
 .pie-item small { font-size: 10px; font-weight: 600; color: var(--muted); }
 .pie-item:active { background: #3d7bf2; color: #fff; }
@@ -340,3 +340,11 @@ button, .stage, .sim, .obj { touch-action: manipulation; -webkit-user-select: no
 .trait-pick .pill { font-size: 13px; padding: 6px 11px; }
 .tlabel { display: flex; flex-direction: column; gap: 6px; }
 .tlabel small { font-weight: 400; color: var(--muted); }
+
+/* Title header on the neighborhood screen */
+.hero { position: relative; padding: calc(var(--safe-t) + 22px) 18px 16px; color: #fff; overflow: hidden;
+  background: radial-gradient(circle at 85% 10%, rgba(255,255,255,.25), transparent 40%), linear-gradient(135deg, #3d7bf2 0%, #8e5cf7 55%, #ef6f6c 100%); }
+.hero::after { content: ""; position: absolute; right: -30px; bottom: -40px; width: 160px; height: 160px; border-radius: 50%; border: 14px solid rgba(255,255,255,.14); }
+.hero .logo { font-size: 34px; font-weight: 900; letter-spacing: -.02em; text-shadow: 0 3px 12px rgba(0,0,0,.2); }
+.hero .tag { font-size: 14px; opacity: .92; margin-top: 2px; }
+.hero .hood { display: inline-block; margin-top: 12px; font-size: 13px; font-weight: 800; background: rgba(255,255,255,.2); padding: 5px 12px; border-radius: 999px; }
