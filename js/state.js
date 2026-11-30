@@ -26,7 +26,7 @@ export function load() {
     if (raw) {
       const s = JSON.parse(raw);
       const base = fresh();
-      const out = { ...base, ...s, looks: { ...base.looks, ...s.looks }, rel: { ...base.rel, ...s.rel },
+      const out = { ...base, ...s, looks: Object.fromEntries(Object.entries(base.looks).map(([id, l]) => [id, { ...l, ...(s.looks?.[id] || {}) }])), rel: { ...base.rel, ...s.rel },
         funds: { ...base.funds, ...s.funds }, needs: s.needs || {}, custom: s.custom || {}, away: s.away || {}, life: s.life || {}, rom: s.rom || {} };
       // Older saves kept needs inside each house.
       for (const h of Object.values(out.houses || {})) {

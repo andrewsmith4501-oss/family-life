@@ -1,7 +1,7 @@
 // Original low-poly 3D models built from simple shapes: people and furniture.
 // 1 world unit = 20 logical pixels of the 2D house plan.
 import * as THREE from "../vendor/three.module.min.js";
-import { OPTIONS } from "./avatar.js";
+import { OPTIONS, LOOK_DEFAULTS } from "./avatar.js";
 import { RoundedBoxGeometry } from "../vendor/RoundedBoxGeometry.js";
 
 const matCache = new Map();
@@ -34,38 +34,59 @@ const darken = (hex, k = 0.75) => {
 // ---------- People ----------
 // Stylized, original characters: rounded body, hands and shoes, a face with eyes, brows, nose and a mouth that shows mood.
 export function buildPerson(look, { age = "adult", years } = {}) {
+  look = { ...LOOK_DEFAULTS, ...look };
   const skin = OPTIONS.skin[look.skin] ?? OPTIONS.skin[2];
   const hair = OPTIONS.hairColor[look.hairColor] ?? OPTIONS.hairColor[0];
   const shirt = OPTIONS.shirt[look.shirt] ?? OPTIONS.shirt[5];
-  const pants = shirt === "#34495e" ? "#4a4f57" : "#2f3e57";
+  const pants = OPTIONS.pants[look.pants] ?? (shirt === "#34495e" ? "#4a4f57" : "#2f3e57");
+  const shoeC = OPTIONS.shoes[look.shoes] ?? "#f2f2f2";
+  const top = look.top, dress = top === "dress";
   const skinM = mat(skin, { roughness: 0.55 });
-  const shirtM = mat(shirt, { roughness: 0.85 });
-  const pantsM = mat(pants, { roughness: 0.9 });
+  const shirtM = mat(shirt, { roughness: top === "sweater" ? 0.95 : 0.85 });
+  const trimM = mat(darken(shirt, 0.82), { roughness: 0.9 });
+  const pantsM = mat(dress ? shirt : pants, { roughness: 0.9 });
+  const legM = dress ? skinM : pantsM;
+  // body shape: [shoulder/chest width, waist width, hip width]
+  const [bw, ww, hw] = { slim: [0.9, 0.88, 0.92], average: [1, 1, 1], curvy: [1.02, 0.98, 1.16], broad: [1.14, 1.08, 1.04] }[look.body] || [1, 1, 1];
   const g = new THREE.Group();
   const body = new THREE.Group(); body.name = "body"; g.add(body);
 
   // legs with shoes (pivot at the hip)
   const legs = [];
   for (const side of [-1, 1]) {
-    const hip = new THREE.Group(); hip.position.set(0.1 * side, 0.66, 0);
-    hip.add(mesh(geo.cap(0.085, 0.36), pantsM, 0, -0.27, 0));
-    const shoe = mesh(new RoundedBoxGeometry(0.15, 0.09, 0.27, 2, 0.04), mat("#f2f2f2", { roughness: 0.5 }), 0, -0.6, 0.04);
-    hip.add(shoe);
-    hip.add(mesh(new RoundedBoxGeometry(0.155, 0.03, 0.28, 2, 0.012), mat("#3a3a3a"), 0, -0.645, 0.04));
+    const hip = new THREE.Group(); hip.position.set(0.1 * side * hw, 0.66, 0);
+    hip.add(mesh(geo.cap(dress ? 0.07 : 0.085, 0.36), legM, 0, -0.27, 0));
+    hip.add(mesh(new RoundedBoxGeometry(0.15, 0.09, 0.27, 2, 0.04), mat(shoeC, { roughness: 0.5 }), 0, -0.6, 0.04));
+    hip.add(mesh(new RoundedBoxGeometry(0.155, 0.03, 0.28, 2, 0.012), mat(shoeC === "#1f1f1f" ? "#f2f2f2" : "#3a3a3a"), 0, -0.645, 0.04));
     body.add(hip); legs.push(hip);
   }
-  // hips + torso, slightly tapered
-  body.add(mesh(new RoundedBoxGeometry(0.36, 0.16, 0.22, 3, 0.07), pantsM, 0, 0.7, 0));
-  const torso = mesh(new THREE.CylinderGeometry(0.2, 0.17, 0.48, 24, 1), shirtM, 0, 0.98, 0);
+  // hips + torso, slightly tapered; a dress flares out as a skirt
+  const hips = mesh(new RoundedBoxGeometry(0.36, 0.16, 0.22, 3, 0.07), pantsM, 0, 0.7, 0); hips.scale.x = hw; body.add(hips);
+  if (dress) { const sk = mesh(new THREE.CylinderGeometry(0.19, 0.3, 0.42, 24, 1, true), mat(shirt, { roughness: 0.85, side: THREE.DoubleSide }), 0, 0.55, 0); sk.scale.set(hw, 1, 0.8); body.add(sk); }
+  const torso = mesh(new THREE.CylinderGeometry(0.2 * bw, 0.17 * ww, 0.48, 24, 1), shirtM, 0, 0.98, 0);
   torso.scale.z = 0.72; body.add(torso);
-  const chest = mesh(geo.sph(0.2), shirtM, 0, 1.2, 0); chest.scale.set(1, 0.42, 0.72); body.add(chest);
-  // arms with hands (pivot at the shoulder)
+  const chest = mesh(geo.sph(0.2), shirtM, 0, 1.2, 0); chest.scale.set(bw, 0.42, 0.72); body.add(chest);
+  if (top === "hoodie") {
+    const hood = mesh(new THREE.TorusGeometry(0.15, 0.06, 10, 24), shirtM, 0, 1.28, -0.08); hood.rotation.x = Math.PI / 2.4; body.add(hood);
+    body.add(mesh(new RoundedBoxGeometry(0.22, 0.1, 0.04, 2, 0.02), trimM, 0, 0.86, 0.13));
+    for (const x of [-0.04, 0.04]) body.add(mesh(geo.cyl(0.006, 0.006, 0.16, 6), mat("#f2f2f2"), x, 1.14, 0.15));
+  } else if (top === "buttonup") {
+    for (const side of [-1, 1]) { const col = mesh(new RoundedBoxGeometry(0.1, 0.05, 0.03, 2, 0.01), shirtM, 0.05 * side, 1.3, 0.1); col.rotation.z = 0.5 * side; body.add(col); }
+    for (let i = 0; i < 4; i++) body.add(mesh(geo.sph(0.012, 8, 6), mat("#f4f4f4"), 0, 1.2 - i * 0.1, 0.152 - i * 0.004));
+  } else if (top === "sweater") {
+    body.add(mesh(new THREE.TorusGeometry(0.17 * ww, 0.025, 8, 24), trimM, 0, 0.76, 0).rotateX(Math.PI / 2)).scale.z = 0.75;
+    body.add(mesh(new THREE.TorusGeometry(0.075, 0.02, 8, 18), trimM, 0, 1.28, 0).rotateX(Math.PI / 2));
+  }
+  // arms with hands (pivot at the shoulder); sleeves follow the top
+  const longSleeve = top === "hoodie" || top === "buttonup" || top === "sweater";
+  const upperM = top === "tank" ? skinM : shirtM;
   const arms = [];
   for (const side of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(0.25 * side, 1.18, 0);
-    sh.add(mesh(geo.sph(0.075), shirtM, 0, 0, 0));
-    sh.add(mesh(geo.cap(0.06, 0.2), shirtM, 0, -0.15, 0));
-    sh.add(mesh(geo.cap(0.052, 0.16), skinM, 0, -0.36, 0));
+    const sh = new THREE.Group(); sh.position.set(0.25 * side * bw, 1.18, 0);
+    sh.add(mesh(geo.sph(0.075), top === "tank" || dress ? skinM : shirtM, 0, 0, 0));
+    sh.add(mesh(geo.cap(0.06, 0.2), dress ? skinM : upperM, 0, -0.15, 0));
+    sh.add(mesh(geo.cap(0.052, 0.16), longSleeve ? shirtM : skinM, 0, -0.36, 0));
+    if (longSleeve) sh.add(mesh(geo.cyl(0.056, 0.056, 0.03, 12), trimM, 0, -0.45, 0));
     const hand = mesh(geo.sph(0.06), skinM, 0, -0.5, 0.01); hand.scale.set(0.8, 1.1, 0.7); sh.add(hand);
     sh.rotation.z = 0.08 * side;
     body.add(sh); arms.push(sh);
@@ -93,8 +114,13 @@ export function buildPerson(look, { age = "adult", years } = {}) {
   addHair(head, look.hair, hair);
   if (age === "adult" || age === "elder") addFacialHair(head, look.facial, hair);
   addGlasses(head, look.glasses);
+  if (look.earrings !== "none") for (const side of [-1, 1]) {
+    const gold = mat("#e0b84c", { roughness: 0.25, metalness: 0.8 });
+    head.add(look.earrings === "hoops" ? mesh(new THREE.TorusGeometry(0.03, 0.006, 6, 16), gold, 0.21 * side, -0.07, 0).rotateY(Math.PI / 2) : mesh(geo.sph(0.014, 8, 6), gold, 0.215 * side, -0.04, 0));
+  }
 
-  const s = years ? Math.min(1, 0.55 + years * 0.035) : age === "child" ? 0.72 : age === "teen" ? 0.88 : 1;
+  const tall = { short: 0.94, average: 1, tall: 1.06 }[look.height] || 1;
+  const s = (years ? Math.min(1, 0.55 + years * 0.035) : age === "child" ? 0.72 : age === "teen" ? 0.88 : 1) * tall;
   g.scale.setScalar(s);
   if (years && years < 11) head.scale.setScalar(1.15);
   g.userData.parts = { body, legs, arms, head, mouth, brows: [head.getObjectByName("browL"), head.getObjectByName("browR")] };
@@ -129,6 +155,25 @@ function addHair(head, style, c) {
         const strand = add(mesh(geo.cap(style === "braids" ? 0.026 : 0.03, 0.42), m, x, -0.2, z));
         strand.rotation.x = 0.08;
       }
+      break;
+    }
+    case "ponytail": {
+      capBack(0.233);
+      const tie = add(mesh(geo.sph(0.06), m, 0, 0.12, -0.21));
+      const tail = add(mesh(geo.cap(0.06, 0.3), m, 0, -0.08, -0.27)); tail.rotation.x = 0.35;
+      break;
+    }
+    case "curly": {
+      capBack(0.235);
+      for (let i = 0; i < 34; i++) { const a = i * 2.4, k = (i % 6) / 6, y = 0.02 + k * 0.2, r = 0.215 * Math.cos(k * 1.1) + 0.01;
+        if (Math.sin(a) > 0.6 && y < 0.12) continue;   // keep the face clear
+        add(mesh(geo.sph(0.055, 10, 8), m, Math.cos(a) * r, y + 0.04, Math.sin(a) * r * 0.95 - 0.02)); }
+      break;
+    }
+    case "twists": {
+      capBack(0.233);
+      for (let i = 0; i < 16; i++) { const a = Math.PI * 2 * i / 16; if (Math.sin(a) > 0.55) continue;
+        const t = add(mesh(geo.cap(0.03, 0.14), m, Math.cos(a) * 0.19, 0.17, Math.sin(a) * 0.19 - 0.02)); t.rotation.set(-Math.sin(a) * 0.9, 0, Math.cos(a) * 0.9); }
       break;
     }
     default: break; // bald

@@ -3,40 +3,52 @@
 export const OPTIONS = {
   skin:   ["#f6d5b8", "#e8b48f", "#c98e62", "#a86a43", "#7d4a2b", "#5a3420", "#3d2416"],
   hairColor: ["#111111", "#3b2417", "#6b4226", "#a0522d", "#d4a24c", "#e8e0d0", "#9b9b9b", "#7a2e8f", "#c0392b"],
-  hair:   ["short", "fade", "afro", "puffs", "braids", "locs", "long", "bun", "bald"],
+  hair:   ["short", "fade", "afro", "puffs", "braids", "locs", "twists", "curly", "long", "ponytail", "bun", "bald"],
   shirt:  ["#e74c3c", "#e67e22", "#f1c40f", "#2ecc71", "#1abc9c", "#3498db", "#9b59b6", "#ec407a", "#34495e", "#ffffff"],
   facial: ["none", "beard", "goatee", "mustache"],
   glasses:["none", "round", "square"],
+  // Create-a-Person extras (3D)
+  body:   ["slim", "average", "curvy", "broad"],
+  height: ["short", "average", "tall"],
+  top:    ["tee", "hoodie", "buttonup", "sweater", "tank", "dress"],
+  pants:  ["#2f3e57", "#1f2430", "#4a4f57", "#6b4f3a", "#c8b48a", "#8e2b3a", "#3c6e47", "#f2f2f2"],
+  shoes:  ["#f2f2f2", "#1f1f1f", "#8b5a2b", "#e74c3c", "#3498db", "#f1c40f"],
+  earrings: ["none", "studs", "hoops"],
 };
+export const COLOR_KEYS = new Set(["skin", "hairColor", "shirt", "pants", "shoes"]);
+// What each new look option starts as on saves made before it existed.
+export const LOOK_DEFAULTS = { body: "average", height: "average", top: "tee", pants: 0, shoes: 0, earrings: "none" };
 
 export const LABELS = {
-  skin: "Skin", hairColor: "Hair color", hair: "Hair", shirt: "Shirt", facial: "Facial hair", glasses: "Glasses",
+  skin: "Skin", hairColor: "Hair color", hair: "Hair", shirt: "Top color", facial: "Facial hair", glasses: "Glasses",
+  body: "Body", height: "Height", top: "Top", pants: "Bottoms", shoes: "Shoes", earrings: "Earrings",
 };
+export const OPTION_TEXT = { buttonup: "Button-up", tee: "T-shirt", tank: "Tank top", studs: "Studs", hoops: "Hoops", ponytail: "Ponytail" };
 
 // Simple default looks so everyone starts different. Change them in the app.
 const DEFAULTS = {
-  kourtanne: { skin: 3, hair: "long",   hairColor: 0, shirt: 7, facial: "none",  glasses: "none" },
-  von:       { skin: 4, hair: "fade",   hairColor: 0, shirt: 5, facial: "beard", glasses: "none" },
-  crevin:    { skin: 3, hair: "short",  hairColor: 0, shirt: 3, facial: "none",  glasses: "none" },
-  serenity:  { skin: 3, hair: "puffs",  hairColor: 0, shirt: 6, facial: "none",  glasses: "none" },
+  kourtanne: { skin: 3, hair: "long",   hairColor: 0, shirt: 7, facial: "none",  glasses: "none", top: "sweater", earrings: "hoops" },
+  von:       { skin: 4, hair: "fade",   hairColor: 0, shirt: 5, facial: "beard", glasses: "none", top: "hoodie" },
+  crevin:    { skin: 3, hair: "short",  hairColor: 0, shirt: 3, facial: "none",  glasses: "none", top: "hoodie" },
+  serenity:  { skin: 3, hair: "puffs",  hairColor: 0, shirt: 6, facial: "none",  glasses: "none", top: "dress" },
   kaeson:    { skin: 4, hair: "afro",   hairColor: 0, shirt: 1, facial: "none",  glasses: "none" },
-  beverly:   { skin: 3, hair: "bun",    hairColor: 6, shirt: 6, facial: "none",  glasses: "round" },
-  jay:       { skin: 4, hair: "bald",   hairColor: 6, shirt: 8, facial: "mustache", glasses: "none" },
-  stacy:     { skin: 4, hair: "short",  hairColor: 6, shirt: 0, facial: "goatee", glasses: "none" },
-  henry:     { skin: 5, hair: "short",  hairColor: 5, shirt: 4, facial: "beard", glasses: "square" },
+  beverly:   { skin: 3, hair: "bun",    hairColor: 6, shirt: 6, facial: "none",  glasses: "round", top: "buttonup", earrings: "studs" },
+  jay:       { skin: 4, hair: "bald",   hairColor: 6, shirt: 8, facial: "mustache", glasses: "none", top: "buttonup" },
+  stacy:     { skin: 4, hair: "short",  hairColor: 6, shirt: 0, facial: "goatee", glasses: "none", top: "buttonup" },
+  henry:     { skin: 5, hair: "short",  hairColor: 5, shirt: 4, facial: "beard", glasses: "square", top: "sweater" },
   deontre:   { skin: 4, hair: "fade",   hairColor: 0, shirt: 0, facial: "goatee", glasses: "none" },
-  sam:       { skin: 2, hair: "long",   hairColor: 2, shirt: 4, facial: "none",  glasses: "none" },
+  sam:       { skin: 2, hair: "long",   hairColor: 2, shirt: 4, facial: "none",  glasses: "none", earrings: "studs" },
   rashad:    { skin: 4, hair: "locs",   hairColor: 0, shirt: 8, facial: "beard", glasses: "none" },
   andrew:    { skin: 1, hair: "short",  hairColor: 1, shirt: 5, facial: "none",  glasses: "none" },
   jabin:     { skin: 3, hair: "braids", hairColor: 0, shirt: 2, facial: "none",  glasses: "none" },
   antonio:   { skin: 2, hair: "short",  hairColor: 0, shirt: 3, facial: "beard", glasses: "none" },
-  valissia:  { skin: 3, hair: "braids", hairColor: 4, shirt: 7, facial: "none",  glasses: "none" },
-  jasannea:  { skin: 4, hair: "long",   hairColor: 1, shirt: 4, facial: "none",  glasses: "none" },
-  sehven:    { skin: 3, hair: "locs",   hairColor: 3, shirt: 9, facial: "none",  glasses: "round" },
+  valissia:  { skin: 3, hair: "braids", hairColor: 4, shirt: 7, facial: "none",  glasses: "none", top: "tank", earrings: "hoops" },
+  jasannea:  { skin: 4, hair: "long",   hairColor: 1, shirt: 4, facial: "none",  glasses: "none", earrings: "hoops" },
+  sehven:    { skin: 3, hair: "locs",   hairColor: 3, shirt: 9, facial: "none",  glasses: "round", top: "hoodie" },
 };
 
 export function defaultLook(id) {
-  return { ...(DEFAULTS[id] || { skin: 2, hair: "short", hairColor: 0, shirt: 5, facial: "none", glasses: "none" }) };
+  return { ...LOOK_DEFAULTS, ...(DEFAULTS[id] || { skin: 2, hair: "short", hairColor: 0, shirt: 5, facial: "none", glasses: "none" }) };
 }
 
 const darker = (hex, amt = 0.15) => {
@@ -88,6 +100,7 @@ export function avatarSvg(look, { age = "adult", years, mood = "happy", size = 9
   const hc = OPTIONS.hairColor[look.hairColor] ?? OPTIONS.hairColor[0];
   const shirt = OPTIONS.shirt[look.shirt] ?? OPTIONS.shirt[5];
   const showFacial = age === "adult" || age === "elder";
+  look = { ...look, hair: { ponytail: "bun", curly: "afro", twists: "locs" }[look.hair] || look.hair };   // 2D stand-ins for newer 3D styles
   const mouth = {
     happy:   `<path d="M42 60 Q50 67 58 60" stroke="#5a2a1a" stroke-width="2.5" fill="none" stroke-linecap="round"/>`,
     neutral: `<path d="M43 62 H57" stroke="#5a2a1a" stroke-width="2.5" stroke-linecap="round"/>`,
@@ -114,6 +127,7 @@ export function avatarSvg(look, { age = "adult", years, mood = "happy", size = 9
     ${showFacial ? facialHair(look.facial, hc) : ""}
     ${mouth}
     ${glassesSvg(look.glasses)}
+    ${look.earrings === "hoops" ? `<g fill="none" stroke="#e0b84c" stroke-width="1.8"><circle cx="25" cy="61" r="3.5"/><circle cx="75" cy="61" r="3.5"/></g>` : look.earrings === "studs" ? `<g fill="#e0b84c"><circle cx="25" cy="58" r="1.8"/><circle cx="75" cy="58" r="1.8"/></g>` : ""}
   </g>
 </svg>`;
 }

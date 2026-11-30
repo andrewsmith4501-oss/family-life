@@ -12,7 +12,7 @@ import { save } from "./state.js";
 import { planOf, layoutObjects } from "./plans.js";
 import { EMOTIONS, AFTER, addMoodlet, socialFeelings, tickMoodlets, emotionOf, emotionText, socialBonus, isGood,
   SKILLS, skillFor, practice, skillLevel, xpNeeded, WEEKDAYS, CAREERS, PAY, shiftFor, endShift, gradeOf, goesToSchool,
-  fillWants, wantInfo, checkWants, REWARDS, friendLabel, romanceLabel, isCouple, partnerOf, lifeOf } from "./life.js";
+  fillWants, wantInfo, checkWants, REWARDS, aspirationEvent, aspirationOf, goalDone, goalText, friendLabel, romanceLabel, isCouple, partnerOf, lifeOf } from "./life.js";
 
 // The open house's floor plan (see plans.js). Only one house is open at a time.
 let W = 360, H = 560, DOOR = { x: 270, y: 548 }, ROOMS = [];
@@ -29,7 +29,7 @@ function fmtTime(t) {
 const fmtHour = h => `${((h + 11) % 12) + 1} ${h % 24 < 12 ? "AM" : "PM"}`;
 const pickR = arr => arr[Math.floor(Math.random() * arr.length)];
 const ALL_IDS = CHARACTERS.map(c => c.id);
-const TABS = [["needs", "Needs"], ["mood", "Mood"], ["wants", "Wants"], ["skills", "Skills"], ["job", "Job"], ["people", "People"]];
+const TABS = [["needs", "Needs"], ["mood", "Mood"], ["wants", "Goals"], ["skills", "Skills"], ["job", "Job"], ["people", "People"]];
 const clamp = v => Math.max(0, Math.min(100, v));
 const money = v => "$" + Math.floor(v).toLocaleString();
 const el = html => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
@@ -603,7 +603,7 @@ export function openHouse3d(app, state, hid, onExit) {
       run: () => {
         s.life.job = { track: k, level: 0, perf: 30 };
         (s.life.lastShift ||= {})[hid] = today();   // first day is tomorrow
-        say(s, "I got the job! 🎉"); toast(`💼 ${s.c.name} is now a ${c.levels[0].toLowerCase()}. Work starts next weekday at ${fmtHour(c.start)}.`);
+        say(s, "I got the job! 🎉"); track(s, "job"); toast(`💼 ${s.c.name} is now a ${c.levels[0].toLowerCase()}. Work starts next weekday at ${fmtHour(c.start)}.`);
         renderPanel(); persist();
       },
     })), "tall");
@@ -629,11 +629,24 @@ export function openHouse3d(app, state, hid, onExit) {
     for (const w of list) { say(s, `✨ ${w.icon} ${w.text}! +100`); if (s === selected) toast(`✨ ${s.c.name}: "${w.text}" done. +100 points`); }
     if (list.length) setTimeout(() => fillWants(s.c, s.life, { hasPartner: !!partnerOf(s.id, ALL_IDS) }), 4000);
   }
+  // Something happened: check wants and the person's life goal.
+  function aspCtx(s) {
+    return { skill: k => skillLevel(s.life, k), friends: CHARACTERS.filter(o => o.id !== s.id && (state.rel[`${s.id}|${o.id}`] ?? 0) >= 65).length,
+      job: s.life.job ? s.life.job.level : null, grade: s.life.school ? gradeOf(s.life.school.perf) : null };
+  }
+  function track(s, kind, detail, extra = {}) {
+    wantsDone(s, checkWants(s.life, kind, detail, extra));
+    const r = aspirationEvent(s.c, s.life, state.custom[s.id]?.asp, kind, detail, extra, aspCtx(s));
+    if (!r) return;
+    if (r.done) { say(s, `🌟 I did it! ${r.asp.label}!`, 5); toast(`🌟 ${s.c.name} completed "${r.asp.label}"! +1,000 points`); }
+    else { say(s, `🏅 Milestone ${r.milestone}!`); toast(`🏅 ${s.c.name}: ${r.asp.label} milestone ${r.milestone} of 4. +250 points`); }
+    if (s === selected) renderPanel();
+  }
   function levelUp(s, k, lv) {
     say(s, `⭐ ${SKILLS[k].label} level ${lv}!`);
     toast(`⭐ ${s.c.name} reached ${SKILLS[k].label} level ${lv}`);
     addMoodlet(s.life, "Leveled up!", "confident", 1, 180);
-    wantsDone(s, checkWants(s.life, "levelup"));
+    track(s, "levelup");
   }
 
   // ---------- Visiting ----------
@@ -649,7 +662,7 @@ export function openHouse3d(app, state, hid, onExit) {
     delete saved.pos[id];
     syncSims();
     const s = simById[id];
-    if (selected && selected.id !== id) wantsDone(selected, checkWants(selected.life, "invite"));
+    if (selected && selected.id !== id) track(selected, "invite");
     if (s) { s.x = DOOR.x; s.y = DOOR.y + 30; command(s, { type: "walk", x: DOOR.x + (Math.random() * 60 - 30), y: DOOR.y - 50 }); say(s, s.visitor ? "Hey y'all! 👋" : "I'm home!"); }
     persist();
   }
@@ -758,7 +771,7 @@ export function openHouse3d(app, state, hid, onExit) {
     socialFeelings(t.social, res.ok, s.life, target.life);
     if (SOCIALS[t.social].romance) { const k = romKey(s.id, target.id); state.rom[k] = clamp(romOf(s.id, target.id) + (res.ok ? SOCIALS[t.social].romance : -SOCIALS[t.social].romance)); }
     const lv = practice(s.life, skill, 20, s.em.emotion); if (lv) levelUp(s, skill, lv);
-    wantsDone(s, checkWants(s.life, "social", t.social, { ok: res.ok }));
+    track(s, "social", t.social, { ok: res.ok });
     state.rel[keyA] = clamp(state.rel[keyA] + res.delta); state.rel[keyB] = clamp(state.rel[keyB] + res.delta);
     const soc = SOCIALS[t.social];
     s.needs.social = clamp(s.needs.social + soc.social);
@@ -892,7 +905,7 @@ export function openHouse3d(app, state, hid, onExit) {
     const prev = s.em?.emotion;
     s.em = emotionOf(s.life, s.needs, s.c);
     s.mood = EMOTIONS[s.em.emotion].face;
-    if (s.em.emotion !== prev && isGood(s.em.emotion) && s.em.level >= 2) wantsDone(s, checkWants(s.life, "emotion", s.em.emotion));
+    if (s.em.emotion !== prev && isGood(s.em.emotion) && s.em.level >= 2) track(s, "emotion", s.em.emotion);
   }
   function completeAction(s, t) {
     const aft = AFTER[t.action];
@@ -902,7 +915,7 @@ export function openHouse3d(app, state, hid, onExit) {
       addMoodlet(s.life, label, aft.emotion, power, aft.mins);
     }
     if (t.action === "homework") { (s.life.school ||= { perf: 55 }).homework = true; say(s, "Homework done! ✏️"); }
-    wantsDone(s, checkWants(s.life, "action", t.action));
+    track(s, "action", t.action);
   }
 
   // ---------- Work and school ----------
@@ -938,6 +951,7 @@ export function openHouse3d(app, state, hid, onExit) {
     s.x = DOOR.x; s.y = DOOR.y + 30; s.queue = [];
     command(s, { type: "walk", x: DOOR.x + (Math.random() * 60 - 30), y: DOOR.y - 50 });
     if (!r) return;
+    track(s, "shift", r.kind);
     if (r.kind === "work") {
       state.funds[homeOf(s.id).id] += r.pay;
       if (r.promoted) { addMoodlet(s.life, "Got promoted!", "confident", 2, 480); say(s, "I GOT PROMOTED!! 🎉"); toast(`🎉 ${s.c.name} got promoted to ${r.title}!`); }
@@ -1126,7 +1140,11 @@ export function openHouse3d(app, state, hid, onExit) {
     }
     if (tab === "wants") {
       const ws = L.wants.map(wantInfo).filter(Boolean);
-      return `<div class="wants">${ws.map(w => `<div class="want">${w.icon}<span>${w.text}</span></div>`).join("") || `<div class="want">✨<span>Thinking…</span></div>`}</div>
+      const { a, asp } = aspirationOf(s.c, L, state.custom[s.id]?.asp), ctx = aspCtx(s);
+      const steps = asp.steps.length, cur = asp.steps[Math.min(a.step, steps - 1)];
+      const aspHtml = `<div class="asp"><div class="asp-head"><b>${asp.icon} ${asp.label}</b><span class="asp-dots">${asp.steps.map((_, i) => `<i class="${i < a.step ? "on" : i === a.step ? "now" : ""}"></i>`).join("")}</span></div>
+        ${a.step >= steps ? `<div class="goal done">🌟 Dream come true!</div>` : cur.map(g => `<div class="goal${goalDone(g, a, ctx) ? " done" : ""}">${goalDone(g, a, ctx) ? "✓" : "○"} ${goalText(g, a)}</div>`).join("")}</div>`;
+      return aspHtml + `<div class="wants">${ws.map(w => `<div class="want">${w.icon}<span>${w.text}</span></div>`).join("") || `<div class="want">✨<span>Thinking…</span></div>`}</div>
         <div class="pts"><span>✨ ${L.points} points</span><button class="tool" data-act="rewards">🎁 Rewards</button></div>`;
     }
     if (tab === "skills") {
